@@ -1,0 +1,25 @@
+# KasaDoc roadmap
+- [x] Compare global clinical apps and openly licensed repositories; redesign KasaDoc with a clean original palette and verify the consultation flow.
+- [x] Refresh the consultation workspace and floating phone-style AI controls; verify desktop and phone workflows.
+- [x] Add secure clinician accounts with private display-name profiles; verified profile save/reload and sign-out as a temporary test account. Email delivery and social-provider round-trips need owner testing.
+- [ ] Connect GitHub automatic synchronization — requires the owner to connect it in Project settings → Git.
+- [x] Make the AI dock movable on desktop and phones; verified drag, touch, keyboard movement, reset and position persistence.
+- [x] Add private patient records and persistent visit history, separate from the offline demo; verified save/reload, patient isolation, cross-clinician denial and sign-out.
+- [x] Add real AI drafting from saved history for explicitly confirmed synthetic pilot data with clinician review; verified actual inference uses patient-specific prior history (latest 20 visits, disclosed in UI).
+- [x] Add patient-permitted complete history downloads; verified consent gate and downloaded record contents.
+- [ ] Add patient-controlled transfer access by email — requires a configured sending domain.
+- [x] Review Ghana Data Protection Commission guidance; documented registration, DPIA, privacy governance and provider-agreement prerequisites.
+- [ ] Clear real clinical deployment — requires the clinic’s Ghana registration, privacy/DPIA review and appropriate hosting/AI provider agreements; live transcription and prescription delivery remain outside this step.
+- [x] Patient portal: email + password, then 6-digit authenticator code, read-only history (full sign-in round trip needs owner testing).
+- [x] Help center with requests and WhatsApp chat button.
+- [x] Hospital-system export as an HL7 FHIR R4 bundle.
+- [ ] Let patients choose SMS codes (and phone sign-in) — requires connecting Twilio.
+- [x] Record visits with the microphone; real AI transcription fills patient statements (synthetic-data gate, audio not stored). Verified transcription accuracy server-side; in-browser mic round trip needs owner testing.
+- [x] Email/WhatsApp handoff of a prepared record via the clinician's own email app or WhatsApp; automatic sending still needs an email domain / WhatsApp Business.
+- [x] English / Twi / French switcher; Help center, recording, email preview and demos translated. Twi wording needs a native speaker's review.
+- [ ] Translate the remaining screens (patient portal, clinician workspace, consultation demo) into Twi and French.
+- [x] Demo: phone sign-in with on-screen text code, two-way WhatsApp assistant chat, email send preview. Real versions wait on Twilio, WhatsApp Business and an email sending domain.
+- [x] Smarter notes: S/O/A/P sections, vitals and ICD-10 suggestions filled by Kasa AI (verified with a test visit).
+- [x] Safe prescribing on real patients: weight, allergies, current medicines; blocked drugs can't be added (also enforced on save); weight-based doses; printable prescription.
+- [x] Daily queue: check in, start, waiting times, auto-marked seen when the visit is saved.
+- [x] Faster flow: record → transcribe → auto-draft note in one step.

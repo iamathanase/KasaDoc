@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796064793089,
+      "tag": "0000_create_private_clinician_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796065480523,
+      "tag": "0001_private_patients_and_visits",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796066543032,
+      "tag": "0002_patient_portal_and_help_center",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796068313700,
+      "tag": "0003_consult_safety_and_queue",
+      "breakpoints": true
+    }
+  ]
+}
