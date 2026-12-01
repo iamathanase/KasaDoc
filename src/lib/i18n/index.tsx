@@ -1,3 +1,5 @@
+"use client";
+
 import { PHRASES } from "./phrases";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 

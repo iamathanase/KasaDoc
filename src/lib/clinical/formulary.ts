@@ -1,5 +1,5 @@
 import { checkConflicts, doseLabel } from "./conflicts";
-import type { Conflict, MedSuggestion } from "./kasadoc-types";
+import type { Conflict, MedSuggestion } from "@/lib/consultation/types";
 
 /** Allergy groups a clinician can record; each maps to drug classes used by checkConflicts. */
 export const ALLERGY_GROUPS = [

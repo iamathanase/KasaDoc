@@ -1,4 +1,4 @@
-import type { Patient } from "./kasadoc-types";
+import type { Patient } from "./types";
 
 export const CLINICIAN = { name: "Dr. Efua Owusu", credential: "MDC/PN/04417", clinic: "Asokwa Community Clinic" };
 

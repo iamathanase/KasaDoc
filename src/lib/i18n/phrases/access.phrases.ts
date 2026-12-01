@@ -265,10 +265,6 @@ const phrases: PhraseMap = {
     tw: "Fa Google toa so",
     fr: "Continuer avec Google",
   },
-  "Continue with Lovable": {
-    tw: "Fa Lovable toa so",
-    fr: "Continuer avec Lovable",
-  },
   "or email": {
     tw: "anaa email",
     fr: "ou par e-mail",

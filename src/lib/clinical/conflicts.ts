@@ -1,4 +1,4 @@
-import type { Conflict, MedSuggestion, Patient } from "./kasadoc-types";
+import type { Conflict, MedSuggestion, Patient } from "@/lib/consultation/types";
 
 interface InteractionRule {
   a: string;
