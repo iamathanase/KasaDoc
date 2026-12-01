@@ -1,10 +1,12 @@
+"use client";
+
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { forwardRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronsLeft, ChevronsRight, CloudOff, CheckCircle2, QrCode, RotateCcw, Search, Stethoscope, Users, CircleUserRound } from "lucide-react";
-import { PATIENTS } from "@/lib/kasadoc-data";
-import { useKasa, type Status } from "@/lib/kasadoc-store";
+import { PATIENTS } from "@/lib/consultation/data";
+import { useKasa, type Status } from "@/lib/consultation/store";
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<Status, { label: string; dot: string }> = {
@@ -33,7 +35,7 @@ export const Sidebar = forwardRef<HTMLInputElement, { collapsed: boolean; onTogg
     <motion.aside
       animate={{ width: collapsed ? 72 : 264 }}
       transition={{ type: "spring", stiffness: 380, damping: 34 }}
-      className="relative z-20 flex h-dvh shrink-0 flex-col border-r border-border bg-sidebar"
+      className="relative z-10 flex h-full shrink-0 flex-col border-r border-border bg-sidebar"
     >
       <div className="flex items-center gap-2.5 px-4 pt-6 pb-5">
         <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">

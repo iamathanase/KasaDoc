@@ -1,7 +1,9 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { transcribeVisitAudio } from "@/lib/clinical.functions";
+import { transcribeVisitAudio } from "@/lib/api/clinical";
 import { LANGUAGES, useT, type Lang } from "@/lib/i18n";
 
 type Props = { patientId: string; synthetic: boolean; disabled: boolean; onText: (text: string) => void; onError: (message: string) => void };
@@ -40,7 +42,7 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
         const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
         const form = new FormData();
         form.set("patientId", patientId); form.set("syntheticOnly", "true"); form.set("language", spoken); form.set("file", new File([blob], `visit.${ext}`, { type }));
-        try { const result = await transcribeVisitAudio({ data: form }); onText(result.text); }
+        try { const result = await transcribeVisitAudio(patientId, form); onText(result.text); }
         catch (e) { onError(e instanceof Error ? e.message : tr("Transcription failed. Please type the statements.")); }
         finally { setState("idle"); }
       };

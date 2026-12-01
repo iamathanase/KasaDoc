@@ -1,13 +1,16 @@
+"use client";
+
 import { useT } from "@/lib/i18n";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ban, Pill, Plus, Printer, X } from "lucide-react";
+import { DrugIntelButton } from "@/components/clinical/DrugIntelDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { updateSafety } from "@/lib/clinical.functions";
-import { ALLERGY_GROUPS, FORMULARY, prescriptionConflict, prescriptionLine } from "@/lib/formulary";
+import { updateSafety } from "@/lib/api/clinical";
+import { ALLERGY_GROUPS, FORMULARY, prescriptionConflict, prescriptionLine } from "@/lib/clinical/formulary";
 
 type Props = { patientId: string; patientName: string; weightKg: number | null; allergyGroups: string[]; currentMedIds: string[]; selected: string[]; onSelected: (ids: string[]) => void; disabled: boolean; onError: (m: string) => void; onStatus: (m: string) => void };
 export function PrescribePanel({ patientId, patientName, weightKg, allergyGroups, currentMedIds, selected, onSelected, disabled, onError, onStatus }: Props) {
@@ -20,7 +23,7 @@ export function PrescribePanel({ patientId, patientName, weightKg, allergyGroups
     const w = weight.trim() ? Number(weight) : null;
     if (w !== null && !(w >= 0.5 && w <= 400)) { onError("Enter a weight between 0.5 and 400 kg."); return; }
     setSaving(true);
-    try { await updateSafety({ data: { patientId, weightKg: w, allergyGroups: allergies, currentMedIds: current } }); await queryClient.invalidateQueries({ queryKey: ["private-patient", patientId] }); onSelected([]); onStatus("Safety details saved. Prescriptions re-checked."); }
+    try { await updateSafety({ patientId, weightKg: w, allergyGroups: allergies, currentMedIds: current }); await queryClient.invalidateQueries({ queryKey: ["private-patient", patientId] }); onSelected([]); onStatus("Safety details saved. Prescriptions re-checked."); }
     catch (e) { onError(e instanceof Error ? e.message : tr("Safety details could not be saved.")); } finally { setSaving(false); }
   };
   const toggle = (list: string[], id: string) => list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
@@ -44,7 +47,7 @@ export function PrescribePanel({ patientId, patientName, weightKg, allergyGroups
       const on = selected.includes(m.id); const conflict = on ? null : prescriptionConflict(m.id, saved, selected);
       const line = prescriptionLine(m.id, weightKg);
       return <li key={m.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border p-3 ${conflict ? "border-destructive/40 bg-destructive/5" : on ? "border-primary bg-accent" : "border-border bg-card"}`}>
-        <div className="min-w-0"><p className="text-sm font-medium">{m.drug}</p>{conflict ? <p className="flex items-start gap-1 text-xs text-danger-strong"><Ban className="mt-0.5 size-3 shrink-0" />{conflict.i18n ? tr(...conflict.i18n.title) : tr(conflict.title)}: {conflict.i18n ? tr(...conflict.i18n.detail) : tr(conflict.detail)}</p> : <p className="text-xs text-muted-foreground">{tr(line?.dose ?? "")} · {tr(m.frequency)} · {tr(m.duration)}</p>}</div>
+        <div className="min-w-0"><div className="flex flex-wrap items-center gap-1.5"><p className="text-sm font-medium">{m.drug}</p><DrugIntelButton drug={m.drug} /></div>{conflict ? <p className="flex items-start gap-1 text-xs text-danger-strong"><Ban className="mt-0.5 size-3 shrink-0" />{conflict.i18n ? tr(...conflict.i18n.title) : tr(conflict.title)}: {conflict.i18n ? tr(...conflict.i18n.detail) : tr(conflict.detail)}</p> : <p className="text-xs text-muted-foreground">{tr(line?.dose ?? "")} · {tr(m.frequency)} · {tr(m.duration)}</p>}</div>
         <Button type="button" size="icon" variant={on ? "default" : "outline"} disabled={disabled || !!conflict} aria-label={on ? `Remove ${m.drug}` : `Add ${m.drug}`} onClick={() => onSelected(toggle(selected, m.id))}>{on ? <X /> : <Plus />}</Button>
       </li>;
     })}</ul>

@@ -1,7 +1,9 @@
+"use client";
+
 import { useT } from "@/lib/i18n";
 import { Activity, Droplets, HeartPulse, Scale, Thermometer } from "lucide-react";
-import type { Vital } from "@/lib/kasadoc-types";
-import { useKasa } from "@/lib/kasadoc-store";
+import type { Vital } from "@/lib/consultation/types";
+import { useKasa } from "@/lib/consultation/store";
 import { cn } from "@/lib/utils";
 
 const ICONS = { bp: Activity, hr: HeartPulse, temp: Thermometer, spo2: Droplets, wt: Scale } as const;

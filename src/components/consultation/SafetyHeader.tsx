@@ -1,12 +1,14 @@
+"use client";
+
 import { useT } from "@/lib/i18n";
 import { AlertTriangle, Pill, ShieldCheck } from "lucide-react";
-import { useKasa } from "@/lib/kasadoc-store";
+import { useKasa } from "@/lib/consultation/store";
 
 export function SafetyHeader() {
   const { tr } = useT();
   const { patient, record } = useKasa();
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-glass px-4 py-5 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-14 z-10 border-b border-border bg-glass px-4 py-4 backdrop-blur-xl sm:px-6">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <div className="flex min-w-0 items-center gap-3"><div className="hidden size-12 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-semibold text-accent-foreground sm:flex" aria-hidden>{patient.name.split(" ").map((n) => n[0]).join("")}</div><div className="min-w-0">
           <h1 className="truncate text-2xl font-semibold tracking-tight">{patient.name}</h1>

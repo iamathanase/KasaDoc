@@ -1,9 +1,11 @@
+"use client";
+
 import { useT } from "@/lib/i18n";
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { MessageSquareText } from "lucide-react";
-import { LANG_LABEL } from "@/lib/kasadoc-data";
-import { useKasa } from "@/lib/kasadoc-store";
+import { LANG_LABEL } from "@/lib/consultation/data";
+import { useKasa } from "@/lib/consultation/store";
 import { cn } from "@/lib/utils";
 
 export function Transcript({ highlight }: { highlight: string | null }) {
