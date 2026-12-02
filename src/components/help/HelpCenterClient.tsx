@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccountSession } from "@/hooks/useAccountSession";
-import { supportRequestSchema } from "@/lib/api/portal";
+import { supportRequestSchema } from "@/lib/help/support";
 import { useT } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase/client";
 

@@ -1,3 +1,11 @@
+import { z } from "zod";
+
+export const supportRequestSchema = z.object({
+  category: z.enum(["records", "access", "billing", "technical", "other"]),
+  subject: z.string().trim().min(1).max(160),
+  message: z.string().trim().min(1).max(4000),
+});
+
 export type SupportTopic = "records" | "transfer" | "code" | "auth" | "clinical" | "general";
 
 export function classifySupportTopic(text: string): SupportTopic {
