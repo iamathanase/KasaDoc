@@ -1,11 +1,15 @@
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/supabase/auth";
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "kasadoc-data")
+  : path.join(process.cwd(), ".data");
 const TICKETS_FILE = path.join(DATA_DIR, "support-requests.json");
+let memoryTickets: StoredTicket[] = [];
 
 const requestSchema = z.object({
   category: z.enum(["records", "access", "billing", "technical", "other"]),
@@ -29,15 +33,20 @@ async function readLocalTickets(): Promise<StoredTicket[]> {
   try {
     const raw = await fs.readFile(TICKETS_FILE, "utf8");
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as StoredTicket[]) : [];
+    return Array.isArray(parsed) ? (parsed as StoredTicket[]) : memoryTickets;
   } catch {
-    return [];
+    return memoryTickets;
   }
 }
 
 async function writeLocalTickets(tickets: StoredTicket[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(TICKETS_FILE, JSON.stringify(tickets.slice(0, 200), null, 2), "utf8");
+  memoryTickets = tickets.slice(0, 200);
+  try {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    await fs.writeFile(TICKETS_FILE, JSON.stringify(memoryTickets, null, 2), "utf8");
+  } catch {
+    // Fallback to in-memory buffer when serverless filesystem is read-only.
+  }
 }
 
 export async function GET(request: Request) {
