@@ -1,17 +1,30 @@
-import { QueryClient } from "@tanstack/react-query";
-import { createRouter, rootRouteId } from "@tanstack/react-router";
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import HomePage from "@/app/page";
+import { LanguageProvider } from "@/lib/i18n";
 
-import { routeTree } from "@/routeTree.gen";
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+  }),
+  usePathname: () => "/",
+}));
 
-// Match routes without running loaders or rendering: loaders may need a server or
-// network the test run lacks, and jsdom never loads the stylesheets React waits on.
-describe("App routing", () => {
-  it("matches a page for / instead of falling back to not found", () => {
-    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+describe("App root page", () => {
+  it("renders the KasaDoc consultation workspace", () => {
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LanguageProvider>
+          <HomePage />
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
 
-    const matches = router.matchRoutes("/");
-
-    expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+    expect(screen.getByText("Patient vitals")).toBeInTheDocument();
+    expect(screen.getAllByText("Ama Mensah").length).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aiDraftSchema, buildClinicalContext, formatTransfer, patientSchema, visitSchema } from "@/lib/clinical";
+import { aiDraftSchema, buildClinicalContext, formatTransfer, patientSchema, visitSchema } from "@/lib/clinical/schemas";
+import { initialState, reducer } from "@/lib/consultation/store";
 import { clampDock } from "@/lib/dock-position";
 const patientId = "c7087585-7cbc-4626-8021-43519a9aeb8e";
 describe("Private clinical workflows", () => {
@@ -33,5 +34,20 @@ describe("Movable AI dock", () => {
   });
   it("keeps controls within the tab after an out-of-bounds drag", () => {
     expect(clampDock({ x: 900, y: -200 }, { width: 390, height: 844 }, { width: 300, height: 80 })).toEqual({ x: 78, y: 12 });
+  });
+});
+describe("Consultation workflow actions", () => {
+  it("supports adding/removing SOAP lines, custom orders, and restarting a visit", () => {
+    let state = initialState();
+    state = reducer(state, { type: "ADD_SOAP", section: "S", text: "Mild dizziness on standing" });
+    const added = state.records[state.activeId]!.soap!;
+    expect(added.some((item) => item.text === "Mild dizziness on standing")).toBe(true);
+    state = reducer(state, { type: "ADD_CUSTOM_ORDER", list: "labs", name: "Fasting glucose" });
+    expect(state.records[state.activeId]!.labs).toContain("Fasting glucose");
+    state = reducer(state, { type: "DELETE_SOAP", itemId: added[0]!.id });
+    expect(state.records[state.activeId]!.soap).toHaveLength(0);
+    state = reducer(state, { type: "RESET_PATIENT" });
+    expect(state.records[state.activeId]!.phase).toBe("idle");
+    expect(state.records[state.activeId]!.soap).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prescriptionConflict, prescriptionLine } from "@/lib/formulary";
+import { prescriptionConflict, prescriptionLine } from "@/lib/clinical/formulary";
 describe("real-patient prescribing safety", () => {
   it("blocks a penicillin for a penicillin-allergic patient", () => { expect(prescriptionConflict("amoxicillin", { allergyGroups: ["penicillin"], currentMedIds: [] })?.kind).toBe("allergy"); });
   it("blocks ibuprofen for a patient taking warfarin", () => { expect(prescriptionConflict("ibuprofen", { allergyGroups: [], currentMedIds: ["warfarin"] })?.kind).toBe("interaction"); });

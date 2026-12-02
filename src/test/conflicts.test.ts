@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkConflicts, doseLabel } from "@/lib/conflicts";
-import { getPatient } from "@/lib/kasadoc-data";
+import { checkConflicts, doseLabel } from "@/lib/clinical/conflicts";
+import { getPatient } from "@/lib/consultation/data";
 
 describe("conflict engine", () => {
   const ama = getPatient("ama");
