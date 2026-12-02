@@ -91,7 +91,7 @@ describe("VisitRecorder browser speech fallback", () => {
     fireEvent.click(screen.getByRole("button", { name: /stop/i }));
 
     await waitFor(() => {
-      expect(onText).toHaveBeenCalledWith("Fever and body aches since yesterday.");
+      expect(onText).toHaveBeenCalledWith("Patient: Fever and body aches since yesterday.");
     });
     expect(onError).not.toHaveBeenCalled();
     expect(screen.getByText(/browser speech fallback/i)).toBeInTheDocument();

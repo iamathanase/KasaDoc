@@ -95,17 +95,18 @@ describe("OpenAI <-> Gemini failover", () => {
 
     const blob = new Blob(["audio-bytes"], { type: "audio/webm" });
     const result = await transcribeAudioFile(blob, "en");
-    expect(result.text).toBe("Patient reports headache and chills since yesterday.");
+    expect(result.text).toBe("Patient: Patient reports headache and chills since yesterday.");
+    expect(result.turns[0]?.speaker).toBe("patient");
     expect(result.provider).toBe("gemini");
   });
 
-  it("translates Twi speech from OpenAI transcription into written English for the doctor", async () => {
+  it("translates Twi speech from OpenAI transcription into speaker-labelled written English for the doctor", async () => {
     vi.stubEnv("OPENAI_API_KEY", "sk-test");
 
     const fetchMock = vi.fn(async (url: string | URL) => {
       const target = String(url);
       if (target.includes("/v1/audio/transcriptions")) {
-        return new Response(JSON.stringify({ text: "Me ti ye me ya na me ho hye me." }), {
+        return new Response(JSON.stringify({ text: "Doctor asks how they feel. Me ti ye me ya." }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
@@ -113,7 +114,18 @@ describe("OpenAI <-> Gemini failover", () => {
       if (target.includes("/v1/chat/completions")) {
         return new Response(
           JSON.stringify({
-            choices: [{ message: { content: "I have a headache and fever." } }],
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    turns: [
+                      { speaker: "clinician", text: "How are you feeling today?" },
+                      { speaker: "patient", text: "I have a headache." },
+                    ],
+                  }),
+                },
+              },
+            ],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
@@ -124,7 +136,8 @@ describe("OpenAI <-> Gemini failover", () => {
 
     const blob = new Blob(["audio-bytes"], { type: "audio/webm" });
     const result = await transcribeAudioFile(blob, "tw");
-    expect(result.text).toBe("I have a headache and fever.");
+    expect(result.text).toBe("Doctor/Nurse: How are you feeling today?\nPatient: I have a headache.");
+    expect(result.turns).toHaveLength(2);
     expect(result.provider).toBe("openai");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

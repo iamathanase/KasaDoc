@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { transcribeVisitAudio } from "@/lib/api/clinical";
+import { formatDialogueTurns, type DialogueSpeaker } from "@/lib/clinical/dialogue";
 import { LANGUAGES, useT, type Lang } from "@/lib/i18n";
 
 interface SpeechRecognitionAlternativeLike {
@@ -66,6 +67,7 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
   const [state, setState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [seconds, setSeconds] = useState(0);
   const [spoken, setSpoken] = useState<Lang>(lang);
+  const [speakerHint, setSpeakerHint] = useState<"auto" | DialogueSpeaker>("auto");
   const [livePreview, setLivePreview] = useState("");
   const [fallbackNotice, setFallbackNotice] = useState("");
   useEffect(() => setSpoken(lang), [lang]);
@@ -199,8 +201,11 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
         /* Keep captured text if offline translation fails */
       }
     }
+    const targetSpeaker: DialogueSpeaker =
+      speakerHint === "clinician" ? "clinician" : "patient";
+    const formatted = formatDialogueTurns([{ speaker: targetSpeaker, text: finalText }]);
     setFallbackNotice(tr("Transcribed via browser speech fallback."));
-    onText(finalText);
+    onText(formatted || finalText);
   };
 
   const stopRecording = () => {
@@ -290,6 +295,7 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
         form.set("patientId", patientId);
         form.set("syntheticOnly", "true");
         form.set("language", spoken);
+        form.set("speakerHint", speakerHint);
         form.set("file", new File([blob], `visit.${ext}`, { type }));
 
         try {
@@ -323,6 +329,21 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
   };
 
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const speakerSelect = (
+    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      {tr("Speaker")}
+      <select
+        value={speakerHint}
+        disabled={state !== "idle"}
+        onChange={(e) => setSpeakerHint(e.target.value as "auto" | DialogueSpeaker)}
+        className="h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground"
+      >
+        <option value="auto">{tr("Auto (AI detects)")}</option>
+        <option value="clinician">{tr("Doctor / Nurse")}</option>
+        <option value="patient">{tr("Patient")}</option>
+      </select>
+    </label>
+  );
   const select = (
     <label className="flex items-center gap-2 text-xs text-muted-foreground">
       {t("rec.language")}
@@ -363,6 +384,7 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
       <div className="flex flex-wrap items-center gap-2">
         {button}
         {select}
+        {speakerSelect}
       </div>
       {state === "recording" && livePreview && (
         <p className="rounded-md bg-secondary/70 px-2.5 py-1.5 text-xs text-foreground">

@@ -20,10 +20,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { AppBottomNav } from "@/components/layout/AppBottomNav";
 import { AppTopNav } from "@/components/layout/AppTopNav";
 import { FloatingDock } from "@/components/consultation/FloatingDock";
+import { ConversationChat } from "./ConversationChat";
 import { VisitRecorder } from "./VisitRecorder";
 import {
   StructuredNote,
@@ -55,15 +55,27 @@ import { downloadText } from "@/lib/download";
 const SYNTHETIC_TEMPLATES = [
   {
     label: "Malaria (synthetic)",
-    text: "High fever for 2 days with chills and headache at night. Appetite is poor, vomited once this morning. Temp 38.9 °C, HR 112, malaria RDT positive for P. falciparum.",
+    text:
+      "Doctor/Nurse: Hello, what brings you to the clinic today?\n" +
+      "Patient: I have had a high fever with chills and headache at night for 2 days.\n" +
+      "Doctor/Nurse: Any nausea, vomiting, or known allergies?\n" +
+      "Patient: Poor appetite and I vomited once this morning. Temp 38.9 °C, HR 112, malaria RDT positive for P. falciparum.",
   },
   {
     label: "Hypertension review (synthetic)",
-    text: "Patient came for BP check. Sometimes forgets evening tablets. No chest pain or headache. BP 152/94 mmHg, HR 78/min, SpO2 98%.",
+    text:
+      "Doctor/Nurse: Good morning, how have your blood pressure readings and medicines been?\n" +
+      "Patient: I came for a BP check. Sometimes I forget my evening tablets.\n" +
+      "Doctor/Nurse: Any chest pain, blurred vision, or severe headache?\n" +
+      "Patient: No chest pain or headache. BP 152/94 mmHg, HR 78/min, SpO2 98%.",
   },
   {
     label: "Pediatric fever (synthetic)",
-    text: "Guardian reports cough and runny nose for 3 days, mild fever yesterday. Drinking fluids well. Temp 37.9 °C, RR 24/min, chest clear.",
+    text:
+      "Doctor/Nurse: What symptoms have you noticed in the child?\n" +
+      "Patient: Cough and runny nose for 3 days, with a mild fever yesterday.\n" +
+      "Doctor/Nurse: Is the child eating and drinking fluids normally?\n" +
+      "Patient: Drinking fluids well. Temp 37.9 °C, RR 24/min, chest clear.",
   },
 ] as const;
 
@@ -398,18 +410,13 @@ function PatientWorkspaceContent({
                     {statements.length.toLocaleString()} / 20,000
                   </p>
                 </div>
-                <Textarea
-                  id="statements"
-                  placeholder={tr("Written English statements from the visit (auto-filled when you stop recording)…")}
+                <ConversationChat
                   value={statements}
-                  maxLength={20000}
-                  required
                   disabled={busy !== null}
-                  onChange={(e) => {
-                    setStatements(e.target.value);
+                  onChange={(nextValue) => {
+                    setStatements(nextValue);
                     setReviewed(false);
                   }}
-                  className="min-h-36 bg-card"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                   <label className="flex items-center gap-2 text-foreground">
@@ -588,14 +595,7 @@ function PatientWorkspaceContent({
                         </span>
                       </summary>
                       <div className="mt-4 space-y-4">
-                        <div>
-                          <h3 className="mb-2 text-xs font-semibold text-primary">
-                            {tr("Patient statements")}
-                          </h3>
-                          <p className="whitespace-pre-wrap break-words text-sm">
-                            {visit.statements}
-                          </p>
-                        </div>
+                        <ConversationChat value={visit.statements} readOnly />
                         <div>
                           <h3 className="mb-2 text-xs font-semibold text-primary">
                             {tr("Reviewed note")}

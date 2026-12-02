@@ -1,4 +1,9 @@
 import {
+  formatDialogueTurns,
+  parseDialogueTurns,
+  type DialogueSpeaker,
+} from "@/lib/clinical/dialogue";
+import {
   extractMedicalQueries,
   extractVitalsFromText,
   lookupUniversalDisease,
@@ -438,7 +443,163 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return Buffer.from(ab).toString("base64");
 }
 
-async function transcribeWithGemini(file: Blob, spoken: string, apiKey: string) {
+export type SpeakerHint = "auto" | DialogueSpeaker;
+
+function normalizeSpeaker(raw: unknown, fallback: DialogueSpeaker): DialogueSpeaker {
+  const s = String(raw ?? "").toLowerCase();
+  if (/(doctor|nurse|clinician|provider|staff)/.test(s)) return "clinician";
+  if (/(patient|client|mother|father|guardian)/.test(s)) return "patient";
+  return fallback;
+}
+
+function parseAiDialogueOutput(
+  rawText: string,
+  speakerHint: SpeakerHint = "auto",
+): { text: string; turns: ReturnType<typeof parseDialogueTurns> } {
+  const trimmed = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  const defaultSpeaker: DialogueSpeaker = speakerHint === "clinician" ? "clinician" : "patient";
+
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed) as
+        | { turns?: Array<{ speaker?: unknown; text?: unknown }> }
+        | Array<{ speaker?: unknown; text?: unknown }>;
+      const list = Array.isArray(parsed) ? parsed : parsed?.turns;
+      if (Array.isArray(list) && list.length > 0) {
+        const mapped = list
+          .map((item) => ({
+            speaker:
+              speakerHint === "auto"
+                ? normalizeSpeaker(item?.speaker, defaultSpeaker)
+                : speakerHint,
+            text: String(item?.text ?? "").trim(),
+          }))
+          .filter((t) => t.text.length > 0);
+        if (mapped.length > 0) {
+          const text = formatDialogueTurns(mapped);
+          return { text, turns: parseDialogueTurns(text) };
+        }
+      }
+    } catch {
+      /* Fall back to line-based parser */
+    }
+  }
+
+  if (speakerHint !== "auto") {
+    const cleaned = trimmed.replace(/^(doctor\s*\/\s*nurse|doctor|nurse|clinician|patient)\s*:\s*/gim, "").trim();
+    const text = formatDialogueTurns([{ speaker: speakerHint, text: cleaned || trimmed }]);
+    return { text, turns: parseDialogueTurns(text) };
+  }
+
+  const parsedLines = parseDialogueTurns(trimmed);
+  const text = formatDialogueTurns(parsedLines);
+  return { text, turns: parseDialogueTurns(text) };
+}
+
+async function formatDialogueInEnglish(
+  rawText: string,
+  sourceLang: "en" | "tw" | "fr",
+  speakerHint: SpeakerHint,
+) {
+  const clean = rawText.trim();
+  if (!clean) return { text: "", turns: [] };
+
+  if (speakerHint !== "auto") {
+    const translated = await translateTextToEnglish(clean, sourceLang);
+    const formatted = formatDialogueTurns([{ speaker: speakerHint, text: translated }]);
+    return { text: formatted, turns: parseDialogueTurns(formatted) };
+  }
+
+  const openAiKey = process.env.OPENAI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const instruction =
+    `Convert this ${sourceLang === "tw" ? "Twi / Akan" : sourceLang === "fr" ? "French" : "clinical consultation"} transcript ` +
+    `into a natural two-person English conversation between the Doctor/Nurse ('clinician') and the Patient ('patient'). ` +
+    `Translate any Twi or French into clear written English. Differentiate questions/explanations ('clinician') from symptom reports/answers ('patient'). ` +
+    `Return ONLY valid JSON: {"turns":[{"speaker":"clinician"|"patient","text":"..."}]}.`;
+
+  if (openAiKey) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${openAiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_DRAFT_MODEL || "gpt-4o-mini",
+          messages: [
+            { role: "system", content: instruction },
+            { role: "user", content: clean },
+          ],
+          response_format: { type: "json_object" },
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const out = data.choices?.[0]?.message?.content?.trim();
+        if (out) return parseAiDialogueOutput(out, "auto");
+      }
+    } catch {
+      /* Fall back to Gemini below */
+    }
+  }
+
+  if (geminiKey) {
+    for (const model of [
+      process.env.GEMINI_DRAFT_MODEL || "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite-preview",
+      "gemini-3.5-flash",
+    ]) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "x-goog-api-key": geminiKey,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: instruction }] },
+              contents: [{ role: "user", parts: [{ text: clean }] }],
+              generationConfig: { responseMimeType: "application/json" },
+            }),
+            signal: AbortSignal.timeout(12000),
+          },
+        );
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const out = (
+          data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? ""
+        ).trim();
+        if (out) return parseAiDialogueOutput(out, "auto");
+      } catch {
+        /* Try next model */
+      }
+    }
+  }
+
+  const translated = await translateTextToEnglish(clean, sourceLang);
+  return parseAiDialogueOutput(translated, "auto");
+}
+
+async function transcribeWithGemini(
+  file: Blob,
+  spoken: string,
+  speakerHint: SpeakerHint,
+  apiKey: string,
+) {
   const models = [
     process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-3.5-transcribe",
     "gemini-3.5-flash-lite",
@@ -449,10 +610,14 @@ async function transcribeWithGemini(file: Blob, spoken: string, apiKey: string) 
   const base64Audio = await blobToBase64(file);
 
   const geminiPrompt =
-    `Listen to this clinical consultation (mainly spoken in ${spoken}; speakers may speak Twi/Akan, French, or English, or switch between languages). ` +
-    `Transcribe and translate everything clearly into fluent, accurate written ENGLISH for the attending doctor. ` +
-    `Preserve all symptoms, timings, allergies, medications, and numbers faithfully. ` +
-    `Output only the clear English clinical text with no markdown or extra commentary.`;
+    speakerHint === "auto"
+      ? `Listen to this clinical consultation (mainly spoken in ${spoken}; speakers may speak Twi/Akan, French, or English, or switch between languages). ` +
+        `Differentiate who is speaking into conversational turns: clinical staff asking questions, greeting, or giving advice = "clinician", and the patient or guardian answering or describing symptoms = "patient". ` +
+        `Translate EVERY turn clearly into natural written ENGLISH for the attending doctor. ` +
+        `Return ONLY valid JSON matching: {"turns":[{"speaker":"clinician"|"patient","text":"..."}]}.`
+      : `Listen to this clinical consultation spoken by the ${speakerHint === "clinician" ? "Doctor/Nurse" : "Patient"} (in ${spoken}, Twi, French, or English). ` +
+        `Transcribe and translate it clearly into written ENGLISH. ` +
+        `Return ONLY valid JSON: {"turns":[{"speaker":"${speakerHint}","text":"..."}]}.`;
 
   let lastStatus = 0;
   for (const model of models) {
@@ -475,6 +640,8 @@ async function transcribeWithGemini(file: Blob, spoken: string, apiKey: string) 
                 ],
               },
             ],
+            generationConfig:
+              model === "gemini-3.5-transcribe" ? undefined : { responseMimeType: "application/json" },
           }),
           signal: AbortSignal.timeout(25000),
         },
@@ -485,18 +652,27 @@ async function transcribeWithGemini(file: Blob, spoken: string, apiKey: string) 
       const payload = (await response.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       };
-      const text = (
+      const raw = (
         payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? ""
       ).trim();
-      if (text) return { ok: true as const, status: response.status, text };
+      if (raw) {
+        const parsed = parseAiDialogueOutput(raw, speakerHint);
+        if (parsed.text) {
+          return { ok: true as const, status: response.status, ...parsed };
+        }
+      }
     } catch {
       // Try next Gemini model
     }
   }
-  return { ok: false as const, status: lastStatus, text: "" };
+  return { ok: false as const, status: lastStatus, text: "", turns: [] };
 }
 
-export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "fr") {
+export async function transcribeAudioFile(
+  file: Blob,
+  language: "en" | "tw" | "fr",
+  speakerHint: SpeakerHint = "auto",
+) {
   const openAiKey = process.env.OPENAI_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
   if (!openAiKey && !geminiKey) {
@@ -514,8 +690,12 @@ export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "f
       const res = await transcribeWithOpenAI(file, language, prompt, openAiKey);
       openAiStatus = res.status;
       if (res.ok && res.text) {
-        const englishText = await translateTextToEnglish(res.text, language);
-        return { text: englishText.slice(0, 20000), provider: "openai" as const };
+        const formatted = await formatDialogueInEnglish(res.text, language, speakerHint);
+        return {
+          text: formatted.text.slice(0, 20000),
+          turns: formatted.turns,
+          provider: "openai" as const,
+        };
       }
     } catch {
       openAiStatus = 0;
@@ -523,9 +703,13 @@ export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "f
   }
 
   if (geminiKey) {
-    const res = await transcribeWithGemini(file, spoken, geminiKey);
+    const res = await transcribeWithGemini(file, spoken, speakerHint, geminiKey);
     if (res.ok && res.text) {
-      return { text: res.text.slice(0, 20000), provider: "gemini" as const };
+      return {
+        text: res.text.slice(0, 20000),
+        turns: res.turns,
+        provider: "gemini" as const,
+      };
     }
   }
 
