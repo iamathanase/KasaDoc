@@ -73,8 +73,8 @@ export function HoldToSign() {
           <div className="font-semibold">{tr("Signed & finalized")}</div>
           <div className="text-xs text-muted-foreground">
             {record.synced
-              ? tr("Demo prescription and orders finalized")
-              : tr("Demo saved on this device · pending simulated sync")}
+              ? tr("Prescription and orders finalized")
+              : tr("Saved locally · pending cloud sync")}
           </div>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={printSummary}>

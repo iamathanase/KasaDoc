@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VisitRecorder } from "@/components/patients/VisitRecorder";
+import { KasaAiVisitDock } from "@/components/patients/KasaAiVisitDock";
+import { useVisitRecorder } from "@/hooks/useVisitRecorder";
 import { LanguageProvider } from "@/lib/i18n";
 
 vi.mock("@/lib/api/clinical", () => ({
@@ -14,15 +15,50 @@ type SpeechEvent = {
   results: Array<{ isFinal: boolean; 0: { transcript: string } }>;
 };
 
-describe("VisitRecorder browser speech fallback", () => {
+function Harness({
+  onText,
+  onError,
+  consented,
+  onConsent,
+}: {
+  onText: (t: string) => void;
+  onError: (m: string) => void;
+  consented: boolean;
+  onConsent: () => void;
+}) {
+  const rec = useVisitRecorder({
+    patientId: "11111111-1111-1111-1111-111111111111",
+    onText,
+    onError,
+  });
+
+  return (
+    <KasaAiVisitDock
+      patientFirstName="Ama"
+      consented={consented}
+      onConsent={onConsent}
+      recorderState={rec.state}
+      seconds={rec.seconds}
+      hasStatements={false}
+      drafting={false}
+      disabled={false}
+      onStartRecording={() => void rec.startRecording()}
+      onStopRecording={rec.stopRecording}
+      onDraft={vi.fn()}
+    />
+  );
+}
+
+describe("Unified Kasa AI Hold-to-Agree recording flow", () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     Reflect.deleteProperty(window, "SpeechRecognition");
     Reflect.deleteProperty(window, "webkitSpeechRecognition");
   });
 
-  it("falls back to captured Web Speech transcript when server transcription fails", async () => {
+  it("opens consent from Kasa AI, starts recording after hold, and uses Web Speech fallback if server fails", async () => {
     vi.mocked(transcribeVisitAudio).mockRejectedValueOnce(new Error("AI unavailable"));
 
     const capturedHandlers: Array<(event: SpeechEvent) => void> = [];
@@ -63,22 +99,44 @@ describe("VisitRecorder browser speech fallback", () => {
     }
     (globalThis as unknown as { MediaRecorder: unknown }).MediaRecorder = MockMediaRecorder;
 
+    let time = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => time);
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      time += 600;
+      cb(time);
+      return 1;
+    });
+
     const onText = vi.fn();
     const onError = vi.fn();
-
-    render(
+    let consented = false;
+    const { rerender } = render(
       <LanguageProvider>
-        <VisitRecorder
-          patientId="11111111-1111-1111-1111-111111111111"
-          synthetic
-          disabled={false}
+        <Harness
           onText={onText}
           onError={onError}
+          consented={consented}
+          onConsent={() => {
+            consented = true;
+            rerender(
+              <LanguageProvider>
+                <Harness
+                  onText={onText}
+                  onError={onError}
+                  consented
+                  onConsent={vi.fn()}
+                />
+              </LanguageProvider>,
+            );
+          }}
         />
       </LanguageProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /record/i }));
+    fireEvent.click(screen.getByRole("button", { name: /start kasa ai recording/i }));
+    const holdBtn = screen.getByRole("button", { name: /hold to agree/i });
+    fireEvent.pointerDown(holdBtn);
+
     await waitFor(() => expect(capturedHandlers.length).toBeGreaterThan(0));
 
     act(() => {
@@ -88,12 +146,11 @@ describe("VisitRecorder browser speech fallback", () => {
       });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /stop/i }));
+    fireEvent.click(screen.getByRole("button", { name: /stop & draft/i }));
 
     await waitFor(() => {
       expect(onText).toHaveBeenCalledWith("Patient: Fever and body aches since yesterday.");
     });
     expect(onError).not.toHaveBeenCalled();
-    expect(screen.getByText(/browser speech fallback/i)).toBeInTheDocument();
   });
 });

@@ -135,7 +135,7 @@ function AccountContent({ data }: { data: ProfileData }) {
         <p className="my-6 flex items-start gap-2 text-sm text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
           {tr(
-            "Private patients and visit history are saved separately from the offline demo. Use test data until your clinic’s Ghana privacy approvals are complete.",
+            "Hospital staff & clinician workspace — patient queues, charts, and AI notes are saved privately to your clinic account.",
           )}
         </p>
         <Button asChild className="mb-6">

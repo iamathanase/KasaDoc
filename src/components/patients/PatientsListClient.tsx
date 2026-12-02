@@ -116,7 +116,7 @@ export function PatientsListClient() {
           <div>
             <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-primary">
               <ShieldCheck className="size-4" />
-              {tr("Hospital Staff & Doctor Dashboard · Synthetic pilot")}
+              {tr("Hospital Staff & Doctor Dashboard")}
             </p>
             <h1 className="text-2xl font-semibold sm:text-3xl">{tr("Queue & Patient Admissions")}</h1>
           </div>
@@ -292,7 +292,7 @@ export function PatientsListClient() {
         <DialogContent>
           <DialogTitle>{tr("Admit / Add Patient")}</DialogTitle>
           <DialogDescription>
-            {tr("Register a patient in the hospital directory (synthetic pilot data).")}
+            {tr("Register a patient in the hospital directory.")}
           </DialogDescription>
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">

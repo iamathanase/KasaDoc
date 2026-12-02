@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  Check,
   CheckCircle2,
   Mic,
   Pause,
@@ -15,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldToAgreeButton } from "@/components/ui/HoldToAgreeButton";
 import { LANG_LABEL } from "@/lib/consultation/data";
 import { useKasa } from "@/lib/consultation/store";
 import { useT } from "@/lib/i18n";
@@ -87,7 +87,7 @@ export function AmbientPill() {
               <div className="min-w-0 flex-1 text-xs">
                 <span className="font-semibold">{tr("Patient consent")}: </span>
                 <span className="text-dock-foreground/75">
-                  {tr("Has {name} agreed to recording?", {
+                  {tr("Hold for {name} to agree & start", {
                     name: patient.name.split(" ")[0] ?? "",
                   })}
                 </span>
@@ -102,15 +102,10 @@ export function AmbientPill() {
               >
                 <X className="size-3.5" />
               </Button>
-              <Button
-                size="icon"
-                className="size-8 rounded-full bg-success text-dock hover:bg-success/90"
-                title={tr("Patient consents")}
-                aria-label={tr("Patient consents")}
-                onClick={() => dispatch({ type: "PHASE", phase: "listening" })}
-              >
-                <Check className="size-3.5" />
-              </Button>
+              <HoldToAgreeButton
+                label={tr("Hold to agree")}
+                onComplete={() => dispatch({ type: "PHASE", phase: "listening" })}
+              />
             </motion.div>
           )}
           {(phase === "listening" || phase === "paused") && (
@@ -183,7 +178,7 @@ export function AmbientPill() {
               role="status"
             >
               <Sparkles className="size-4 animate-pulse text-warning" />
-              <span className="text-xs font-medium">{tr("Preparing demo draft…")}</span>
+              <span className="text-xs font-medium">{tr("Preparing Kasa AI draft…")}</span>
             </motion.div>
           )}
           {phase === "draft" && (

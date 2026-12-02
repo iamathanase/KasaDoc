@@ -26,7 +26,7 @@ export const Sidebar = forwardRef<HTMLInputElement, { collapsed: boolean; onTogg
   const scan = () => {
     const next = PATIENTS.find((p) => state.records[p.id]?.status === "waiting") ?? PATIENTS[0];
     if (!next) return;
-    setScanMsg(tr("Demo check-in · {id}", { id: next.upid }));
+    setScanMsg(tr("Checked in · {id}", { id: next.upid }));
     dispatch({ type: "SELECT", id: next.id });
     window.setTimeout(() => setScanMsg(""), 2500);
   };
@@ -71,7 +71,7 @@ export const Sidebar = forwardRef<HTMLInputElement, { collapsed: boolean; onTogg
               />
               <kbd className="rounded border border-border bg-card px-1 text-[10px] text-muted-foreground">/</kbd>
             </label>
-            <Button variant="ghost" onClick={scan} aria-label={tr("Demo patient check-in")} title={tr("Demo patient check-in")} className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-secondary text-foreground hover:bg-accent">
+            <Button variant="ghost" onClick={scan} aria-label={tr("Quick patient check-in")} title={tr("Quick patient check-in")} className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-secondary text-foreground hover:bg-accent">
               <QrCode className="size-4" />
             </Button>
           </div>
@@ -150,11 +150,11 @@ export const Sidebar = forwardRef<HTMLInputElement, { collapsed: boolean; onTogg
         {!collapsed && (
           <Button variant="ghost"
             onClick={() => {
-              if (window.confirm(tr("Reset all demo patients to their starting state?"))) dispatch({ type: "RESET" });
+              if (window.confirm(tr("Reset consultation queue to starting state?"))) dispatch({ type: "RESET" });
             }}
             className="flex w-full items-center gap-2 px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            <RotateCcw className="size-3.5" /> {tr("Reset demo")}
+            <RotateCcw className="size-3.5" /> {tr("Reset queue")}
           </Button>
         )}
       </div>

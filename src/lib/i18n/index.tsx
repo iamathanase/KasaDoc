@@ -63,7 +63,7 @@ const en = {
   "rec.stop": "Stop recording",
   "rec.transcribing": "Transcribing…",
   "rec.language": "Spoken language",
-  "rec.hint": "Tick the AI pilot box below to record or draft. Twi, French, and English speech is converted to written English for the doctor; audio is discarded.",
+  "rec.hint": "Voice in Twi, French, or English is translated into written English and discarded immediately.",
   "email.send": "Send by email",
   "email.title": "Email preview",
   "email.to": "To",

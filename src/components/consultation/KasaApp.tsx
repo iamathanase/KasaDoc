@@ -34,7 +34,7 @@ const SHORTCUTS = [
   ["R", "Start / pause / resume recording"],
   ["I", "Toggle decision support panel"],
   ["[", "Collapse / expand sidebar"],
-  ["1 – 3", "Switch demo patient"],
+  ["1 – 3", "Switch active patient"],
   ["?", "Show keyboard shortcuts"],
 ] as const;
 
@@ -157,7 +157,7 @@ function Workspace() {
         <Sheet open={queueOpen} onOpenChange={setQueueOpen}>
           <SheetContent side="left" className="w-[300px] max-w-[90vw] p-0">
             <SheetTitle className="sr-only">{tr("Patient queue")}</SheetTitle>
-            <SheetDescription className="sr-only">{tr("Choose a demo patient.")}</SheetDescription>
+            <SheetDescription className="sr-only">{tr("Select a patient from the queue.")}</SheetDescription>
             <Sidebar collapsed={false} onToggle={() => setQueueOpen(false)} />
           </SheetContent>
         </Sheet>

@@ -13,7 +13,6 @@ import {
   LoaderCircle,
   Save,
   ShieldCheck,
-  Sparkles,
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,9 +21,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppBottomNav } from "@/components/layout/AppBottomNav";
 import { AppTopNav } from "@/components/layout/AppTopNav";
-import { FloatingDock } from "@/components/consultation/FloatingDock";
 import { ConversationChat } from "./ConversationChat";
-import { VisitRecorder } from "./VisitRecorder";
+import { KasaAiVisitDock } from "./KasaAiVisitDock";
+import { useVisitRecorder } from "@/hooks/useVisitRecorder";
 import {
   StructuredNote,
   emptySoap,
@@ -34,7 +33,8 @@ import {
 } from "./StructuredNote";
 import { PrescribePanel } from "./PrescribePanel";
 import { QueueButton } from "./QueueButton";
-import { useT } from "@/lib/i18n";
+import { LANGUAGES, useT, type Lang } from "@/lib/i18n";
+import { type DialogueSpeaker } from "@/lib/clinical/dialogue";
 import {
   draftClinicalNote,
   prepareTransfer,
@@ -52,9 +52,9 @@ import {
 import { historyOptions, patientOptions } from "@/lib/api/queries";
 import { downloadText } from "@/lib/download";
 
-const SYNTHETIC_TEMPLATES = [
+const CLINICAL_TEMPLATES = [
   {
-    label: "Malaria (synthetic)",
+    label: "Malaria consult",
     text:
       "Doctor/Nurse: Hello, what brings you to the clinic today?\n" +
       "Patient: I have had a high fever with chills and headache at night for 2 days.\n" +
@@ -62,7 +62,7 @@ const SYNTHETIC_TEMPLATES = [
       "Patient: Poor appetite and I vomited once this morning. Temp 38.9 °C, HR 112, malaria RDT positive for P. falciparum.",
   },
   {
-    label: "Hypertension review (synthetic)",
+    label: "Hypertension review",
     text:
       "Doctor/Nurse: Good morning, how have your blood pressure readings and medicines been?\n" +
       "Patient: I came for a BP check. Sometimes I forget my evening tablets.\n" +
@@ -70,7 +70,7 @@ const SYNTHETIC_TEMPLATES = [
       "Patient: No chest pain or headache. BP 152/94 mmHg, HR 78/min, SpO2 98%.",
   },
   {
-    label: "Pediatric fever (synthetic)",
+    label: "Pediatric fever",
     text:
       "Doctor/Nurse: What symptoms have you noticed in the child?\n" +
       "Patient: Cough and runny nose for 3 days, with a mild fever yesterday.\n" +
@@ -168,17 +168,15 @@ function PatientWorkspaceContent({
   const report = (e: unknown, fallback: string) =>
     setError(e instanceof Error ? e.message : fallback);
 
-  const draft = async (text = statements) => {
+  const draft = async (text = statements, confirmedConsent = synthetic) => {
     if (busy) return;
     const parsed = aiDraftSchema.safeParse({
       patientId,
       statements: text,
-      syntheticOnly: synthetic,
+      syntheticOnly: confirmedConsent,
     });
     if (!parsed.success) {
-      setError(
-        "Add patient statements and confirm that all submitted text and history is synthetic.",
-      );
+      setError("Record or add conversation statements and confirm patient consent first.");
       return;
     }
     setBusy("ai");
@@ -301,6 +299,23 @@ function PatientWorkspaceContent({
     }
   };
 
+  const recorder = useVisitRecorder({
+    patientId,
+    onText: (text) => {
+      setError("");
+      const next = (statements ? `${statements}\n${text}` : text).slice(0, 20000);
+      setStatements(next);
+      setReviewed(false);
+      setStatus(
+        autoDraft
+          ? tr("Conversation translated to English. Kasa AI is drafting the note…")
+          : tr("Conversation translated to English. Tap Draft in Kasa AI when ready."),
+      );
+      if (autoDraft) void draft(next);
+    },
+    onError: setError,
+  });
+
   return (
     <main className="min-h-dvh bg-background pb-36 md:pb-24">
       <AppTopNav
@@ -317,8 +332,6 @@ function PatientWorkspaceContent({
               <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="size-3.5 text-primary" />
                 <span>{tr("Hospital Chart · {count} saved visits", { count: history.count })}</span>
-                <span>·</span>
-                <span>{tr("AI Pilot Mode")}</span>
               </p>
             </div>
           </div>
@@ -353,10 +366,10 @@ function PatientWorkspaceContent({
               <div className="space-y-3 rounded-2xl border border-border bg-card/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="statements" className="text-sm font-semibold">
-                    {tr("Hands-free consultation capture (English output)")}
+                    {tr("Consultation capture (English output)")}
                   </Label>
                   <div className="flex flex-wrap gap-1.5">
-                    {SYNTHETIC_TEMPLATES.map((tpl) => (
+                    {CLINICAL_TEMPLATES.map((tpl) => (
                       <button
                         key={tpl.label}
                         type="button"
@@ -373,43 +386,60 @@ function PatientWorkspaceContent({
                     ))}
                   </div>
                 </div>
-                <div className="flex items-start gap-2.5 rounded-xl bg-secondary/60 px-3 py-2.5">
-                  <Checkbox
-                    id="synthetic-only"
-                    disabled={busy !== null}
-                    checked={synthetic}
-                    onCheckedChange={(v) => setSynthetic(v === true)}
-                  />
-                  <Label
-                    htmlFor="synthetic-only"
-                    className="text-xs leading-5 text-foreground"
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-1.5 text-muted-foreground">
+                      {t("rec.language")}
+                      <select
+                        value={recorder.spoken}
+                        disabled={recorder.state !== "idle"}
+                        onChange={(e) => recorder.setSpoken(e.target.value as Lang)}
+                        className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground"
+                      >
+                        {LANGUAGES.map((l) => (
+                          <option key={l.code} value={l.code}>
+                            {l.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-1.5 text-muted-foreground">
+                      {tr("Speaker")}
+                      <select
+                        value={recorder.speakerHint}
+                        disabled={recorder.state !== "idle"}
+                        onChange={(e) =>
+                          recorder.setSpeakerHint(e.target.value as "auto" | DialogueSpeaker)
+                        }
+                        className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground"
+                      >
+                        <option value="auto">{tr("Auto (AI detects)")}</option>
+                        <option value="clinician">{tr("Doctor / Nurse")}</option>
+                        <option value="patient">{tr("Patient")}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <span
+                    className={
+                      synthetic
+                        ? "font-medium text-success-strong"
+                        : "text-muted-foreground"
+                    }
                   >
-                    {tr("Enable Kasa AI (confirm clinic AI privacy clearance / synthetic pilot data).")}
-                  </Label>
+                    {synthetic
+                      ? tr("Consent signed · Use Kasa AI below")
+                      : tr("Tap Kasa AI below → Patient holds to agree & record")}
+                  </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <VisitRecorder
-                    patientId={patientId}
-                    synthetic={synthetic}
-                    disabled={busy !== null}
-                    onError={setError}
-                    onText={(text) => {
-                      setError("");
-                      const next = (statements ? `${statements}\n${text}` : text).slice(0, 20000);
-                      setStatements(next);
-                      setReviewed(false);
-                      setStatus(
-                        autoDraft
-                          ? tr("Recording translated to English. Kasa AI is drafting the note…")
-                          : tr("Recording translated to English. Review or click Draft with Kasa AI."),
-                      );
-                      if (autoDraft) void draft(next);
-                    }}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {statements.length.toLocaleString()} / 20,000
+                {recorder.state === "recording" && recorder.livePreview && (
+                  <p className="rounded-xl bg-secondary/70 px-3 py-2 text-xs text-foreground">
+                    <span className="font-medium text-muted-foreground">{tr("Live dictation…")} </span>
+                    {recorder.livePreview}
                   </p>
-                </div>
+                )}
+                {recorder.fallbackNotice && recorder.state === "idle" && (
+                  <p className="text-xs text-muted-foreground">{recorder.fallbackNotice}</p>
+                )}
                 <ConversationChat
                   value={statements}
                   disabled={busy !== null}
@@ -426,7 +456,7 @@ function PatientWorkspaceContent({
                     />
                     {tr("Auto-draft SOAP, vitals & diagnosis codes after recording")}
                   </label>
-                  <span>{t("rec.hint")}</span>
+                  <span>{statements.length.toLocaleString()} / 20,000</span>
                 </div>
               </div>
               <div className="space-y-2">
@@ -636,26 +666,19 @@ function PatientWorkspaceContent({
           </aside>
         </div>
       </div>
-      <FloatingDock>
-        <div className="flex items-center gap-2.5 pr-2">
-          <Button
-            size="touch"
-            className="size-10 rounded-full bg-accent text-accent-foreground hover:bg-accent/90 [&_svg]:size-4"
-            aria-label={tr("Draft with Kasa AI")}
-            title={tr("Draft with Kasa AI")}
-            disabled={busy !== null || !statements.trim() || !synthetic}
-            onClick={() => void draft()}
-          >
-            {busy === "ai" ? <Loader2 className="animate-spin" /> : <Sparkles />}
-          </Button>
-          <div className="min-w-0 leading-tight">
-            <p className="text-xs font-semibold">Kasa AI</p>
-            <p className="text-[11px] text-dock-foreground/65">
-              {busy === "ai" ? tr("Preparing draft…") : tr("Draft this visit")}
-            </p>
-          </div>
-        </div>
-      </FloatingDock>
+      <KasaAiVisitDock
+        patientFirstName={patient.name.split(" ")[0] ?? ""}
+        consented={synthetic}
+        onConsent={() => setSynthetic(true)}
+        recorderState={recorder.state}
+        seconds={recorder.seconds}
+        hasStatements={Boolean(statements.trim())}
+        drafting={busy === "ai"}
+        disabled={busy !== null}
+        onStartRecording={() => void recorder.startRecording()}
+        onStopRecording={recorder.stopRecording}
+        onDraft={() => void draft()}
+      />
       <AppBottomNav />
     </main>
   );
