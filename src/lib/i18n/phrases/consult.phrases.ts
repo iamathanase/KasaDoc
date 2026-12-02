@@ -95,6 +95,26 @@ const phrases: PhraseMap = {
     "tw": "Sɔhwɛ akɔaba · {id}",
     "fr": "Accueil de démonstration · {id}"
   },
+  "Live APIs connected": {
+    "tw": "Intanɛt API ahorow abɔ mu",
+    "fr": "API cliniques connectées"
+  },
+  "Live clinical APIs, disease lookup, and cloud sync active": {
+    "tw": "Nyarewa nhwehwɛmu ne klawd nkabom reyɛ adwuma",
+    "fr": "API cliniques, recherche médicale et synchronisation actives"
+  },
+  "Simulated drop": {
+    "tw": "Intanɛt twa sɔhwɛ",
+    "fr": "Coupure simulée"
+  },
+  "Simulated connection drop — local draft queue active": {
+    "tw": "Intanɛt twa sɔhwɛ — wɔrekora nsɛm wɔ afiri yi so",
+    "fr": "Coupure simulée — file locale active"
+  },
+  "Live connection paused (simulated drop) — restore connection in sidebar to query Europe PMC, FDA, and disease hubs.": {
+    "tw": "Wɔagyae nkitahodi no kakra — bue no wɔ nkyɛnmu hɔ na hwehwɛ Europe PMC, FDA, ne nyarewa ho nsɛm.",
+    "fr": "Connexion en pause (coupure simulée) — réactivez dans le panneau pour consulter Europe PMC, FDA et les fiches maladies."
+  },
   "Demo offline": {
     "tw": "Sɔhwɛ: intanɛt nni hɔ",
     "fr": "Démo hors ligne"

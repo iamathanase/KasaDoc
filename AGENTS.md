@@ -1,6 +1,6 @@
 ## KasaDoc Architecture Rules
-- Clinical demo data and AI drafts are simulated client-side in `src/lib/consultation/data.ts`; why: the brief asks for an offline-first demo that works with zero internet.
-- Consult state lives in a reducer (`src/lib/consultation/store.tsx`) persisted to `localStorage`; why: the public demo remains offline-capable while Supabase-backed accounts are added separately.
+- Clinical demo data and local baseline drafts live in `src/lib/consultation/data.ts`, paired with live internet clinical APIs (`src/lib/clinical/public-apis.ts`, `src/lib/clinical/disease-intel.ts`); why: KasaDoc operates as a connected cloud-and-API workspace while keeping local draft state resilient across page reloads.
+- Consult state lives in a reducer (`src/lib/consultation/store.tsx`) persisted to `localStorage`; why: browser draft resilience complements Supabase-backed clinician accounts.
 - Medication safety goes through `checkConflicts` in `src/lib/clinical/conflicts.ts`, enforced in both the UI and the reducer; why: a blocked drug must never be selectable by any path.
 - Keep AI controls in a viewport-constrained draggable dock (`src/components/consultation/FloatingDock.tsx`), defaulting to bottom center, and use shared `Button` touch sizes; why: phone-style controls stay reachable after dragging or viewport changes.
 - Use sheet dialogs for the queue on phones and decision support below wide desktop sizes; why: keep the consultation readable without competing narrow columns.

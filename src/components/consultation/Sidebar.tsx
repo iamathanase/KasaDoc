@@ -126,6 +126,11 @@ export const Sidebar = forwardRef<HTMLInputElement, { collapsed: boolean; onTogg
           role="switch"
           aria-checked={state.online}
           aria-label={tr("Clinic connection")}
+          title={
+            state.online
+              ? tr("Live clinical APIs, disease lookup, and cloud sync active")
+              : tr("Simulated connection drop — local draft queue active")
+          }
           className={cn(
             "flex w-full items-center gap-2 rounded-full px-3 py-2 text-xs font-medium transition-colors",
             state.online ? "bg-success/12 text-success-strong" : "bg-secondary text-foreground",
@@ -134,7 +139,7 @@ export const Sidebar = forwardRef<HTMLInputElement, { collapsed: boolean; onTogg
           {state.online ? <CheckCircle2 className="size-4 shrink-0" /> : <CloudOff className="size-4 shrink-0" />}
           {!collapsed && (
             <>
-              <span className="flex-1 text-left">{state.online ? tr("Demo online") : tr("Demo offline")}</span>
+              <span className="flex-1 text-left">{state.online ? tr("Live APIs connected") : tr("Simulated drop")}</span>
               {!state.online && state.queue.length > 0 && <span className="rounded-full bg-warning px-1.5 text-[10px] tabular-nums text-foreground">{state.queue.length}</span>}
               <span className={cn("relative h-4 w-7 rounded-full transition-colors", state.online ? "bg-success" : "bg-muted-foreground/30")}>
                 <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow-sm transition-all", state.online ? "left-3.5" : "left-0.5")} />

@@ -155,7 +155,7 @@ function AuthFormContent() {
   return (
     <main className="flex min-h-dvh flex-col bg-background px-5 py-8">
       <Link href="/" className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {tr("Demo workspace")}
+        <ArrowLeft className="size-4" /> {tr("Consultation workspace")}
       </Link>
       <div className="m-auto w-full max-w-sm py-8">
         <div className="mb-7 flex items-center gap-3">

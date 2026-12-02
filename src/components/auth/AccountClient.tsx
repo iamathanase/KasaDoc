@@ -93,7 +93,7 @@ function AccountContent({ data }: { data: ProfileData }) {
       <div className="mx-auto max-w-xl px-5 py-8">
         <Link href="/" className="mb-10 flex items-center gap-2 text-sm text-muted-foreground">
           <ArrowLeft className="size-4" />
-          {tr("Demo workspace")}
+          {tr("Consultation workspace")}
         </Link>
         <div className="mb-8 flex items-center gap-3">
           <span className="grid size-12 place-items-center rounded-full bg-accent text-primary">

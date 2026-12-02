@@ -8,10 +8,10 @@ export const metadata: Metadata = {
     default: "KasaDoc",
     template: "%s",
   },
-  description: "Offline-first, AI-assisted EHR for clinics.",
+  description: "Online, AI-assisted EHR with live clinical intelligence, drug safety checks, and multilingual notes.",
   openGraph: {
     title: "KasaDoc",
-    description: "Offline-first, AI-assisted EHR for clinics.",
+    description: "Online, AI-assisted EHR with live clinical intelligence, drug safety checks, and multilingual notes.",
     type: "website",
   },
   twitter: {

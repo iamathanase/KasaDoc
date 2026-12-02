@@ -157,6 +157,10 @@ const phrases: PhraseMap = {
     tw: "Woantumi amfi w’akawnt mu.",
     fr: "Impossible de vous déconnecter.",
   },
+  "Consultation workspace": {
+    tw: "Adwumayɛbea",
+    fr: "Espace de consultation",
+  },
   "Demo workspace": {
     tw: "Sɔhwɛ adwumayɛbea",
     fr: "Espace de démonstration",

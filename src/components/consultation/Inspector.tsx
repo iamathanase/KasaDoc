@@ -238,7 +238,7 @@ function EvidencePanel({ complaint, online }: { complaint: string; online: boole
     return (
       <div className="rounded-lg border border-border bg-secondary/40 p-4 text-center text-xs text-muted-foreground">
         <WifiOff className="mx-auto mb-2 size-5" />
-        {tr("Demo offline mode active — live Europe PMC & FDA lookups are paused.")}
+        {tr("Live connection paused (simulated drop) — restore connection in sidebar to query Europe PMC, FDA, and disease hubs.")}
       </div>
     );
   }

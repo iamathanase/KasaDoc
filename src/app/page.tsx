@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { KasaApp } from "@/components/consultation/KasaApp";
 
 export const metadata: Metadata = {
-  title: "KasaDoc — Ambient clinical notes, offline-first",
+  title: "KasaDoc — Online AI clinical workspace & live medical intelligence",
   description:
-    "Offline-first EHR with ambient Twi, English and French note-taking, safety checks and clinician sign-off.",
+    "Cloud-connected EHR with live clinical APIs, ambient Twi, English and French note-taking, safety checks and clinician sign-off.",
   openGraph: {
-    title: "KasaDoc — Ambient clinical notes, offline-first",
+    title: "KasaDoc — Online AI clinical workspace & live medical intelligence",
     description:
-      "Offline-first EHR with ambient Twi, English and French note-taking, safety checks and clinician sign-off.",
+      "Cloud-connected EHR with live clinical APIs, ambient Twi, English and French note-taking, safety checks and clinician sign-off.",
     type: "website",
   },
   twitter: {
