@@ -238,7 +238,7 @@ function EvidencePanel({ complaint, online }: { complaint: string; online: boole
     return (
       <div className="rounded-lg border border-border bg-secondary/40 p-4 text-center text-xs text-muted-foreground">
         <WifiOff className="mx-auto mb-2 size-5" />
-        {tr("Live connection paused (simulated drop) — restore connection in sidebar to query Europe PMC, FDA, and disease hubs.")}
+        {tr("Offline mode active — reconnect in the sidebar to search clinical references.")}
       </div>
     );
   }
@@ -265,7 +265,7 @@ function EvidencePanel({ complaint, online }: { complaint: string; online: boole
 
       <div className="rounded-lg border border-border bg-card p-3">
         <p className="mb-2 text-xs font-semibold text-foreground">
-          {tr("Search Any Drug (RxNorm + openFDA)")}
+          {tr("Medication Reference")}
         </p>
         <form
           className="flex gap-1.5"
@@ -295,7 +295,7 @@ function EvidencePanel({ complaint, online }: { complaint: string; online: boole
 
       <div className="rounded-lg border border-border bg-card p-3">
         <p className="mb-2 text-xs font-semibold text-foreground">
-          {tr("Clinical Evidence (Europe PMC / OpenAlex)")}
+          {tr("Clinical Literature")}
         </p>
         <Input
           value={searchInput}

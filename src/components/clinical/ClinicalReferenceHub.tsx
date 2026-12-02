@@ -96,11 +96,11 @@ function ClinicalReferenceContent() {
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            {tr("Clinical Intelligence & Public APIs Hub")}
+            {tr("Clinical Reference Hub")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {tr(
-              "Live non-PII global disease encyclopedia, pharmacology, ICD-10-CM codes, peer-reviewed literature, FDA recall alerts, and discharge translation powered by NIH RxNorm, MedlinePlus, DailyMed, openFDA, ClinicalTables, Wikipedia Medical, Europe PMC, OpenAlex, disease.sh & MyMemory.",
+              "Look up conditions, ICD-10-CM diagnosis codes, medication safety monographs, medical literature, and care instructions.",
             )}
           </p>
         </div>
@@ -108,11 +108,11 @@ function ClinicalReferenceContent() {
         <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
             <Globe className="size-4 text-primary" />
-            {tr("Universal Disease & Condition Knowledge Engine")}
+            {tr("Disease & Condition Guide")}
           </h2>
           <p className="mb-4 text-xs text-muted-foreground">
             {tr(
-              "Look up any disease or symptom mentioned by a patient anywhere in the world — returns clinical summary, ICD-10-CM codes, related conditions, and recent research.",
+              "Search any condition or symptom to view clinical summaries, ICD-10-CM codes, related conditions, and studies.",
             )}
           </p>
           <DiseaseIntelPanel initialQuery="Malaria" />
@@ -122,10 +122,10 @@ function ClinicalReferenceContent() {
           <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
               <Pill className="size-4 text-primary" />
-              {tr("Drug Monograph & FDA Safety Lookup")}
+              {tr("Medication Safety & Monograph Lookup")}
             </h2>
             <p className="mb-4 text-xs text-muted-foreground">
-              {tr("Queries NIH RxNorm, RxTerms, openFDA Drug Labels & Recalls, and DailyMed.")}
+              {tr("Check indications, boxed warnings, interactions, and recall alerts.")}
             </p>
             <form onSubmit={openDrug} className="flex gap-2">
               <Input
@@ -165,10 +165,10 @@ function ClinicalReferenceContent() {
           <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
               <Activity className="size-4 text-primary" />
-              {tr("ICD-10-CM & MedlinePlus Finder")}
+              {tr("ICD-10-CM Diagnosis Finder")}
             </h2>
             <p className="mb-4 text-xs text-muted-foreground">
-              {tr("Live diagnosis code search via NIH NLM ClinicalTables & MedlinePlus Connect.")}
+              {tr("Search standardized diagnosis codes and clinical condition guidance.")}
             </p>
             <Icd10Search onSelect={(match) => setSelectedIcd(match)} />
             {selectedIcd && (
@@ -190,7 +190,7 @@ function ClinicalReferenceContent() {
           <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
               <BookOpen className="size-4 text-primary" />
-              {tr("Peer-Reviewed Clinical Evidence (Europe PMC)")}
+              {tr("Medical Literature & Guidelines")}
             </h2>
             <p className="mb-4 text-xs text-muted-foreground">
               {tr("Search open-access studies, clinical guidelines, and citation metrics.")}
@@ -215,7 +215,7 @@ function ClinicalReferenceContent() {
             {evidence.isLoading && (
               <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin text-primary" />
-                {tr("Querying Europe PMC…")}
+                {tr("Searching medical literature…")}
               </div>
             )}
             <ul className="space-y-3">
@@ -247,10 +247,10 @@ function ClinicalReferenceContent() {
             <div className="rounded-2xl border border-border bg-card p-5">
               <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
                 <Languages className="size-4 text-primary" />
-                {tr("Patient Instruction Translator (EN ↔ FR)")}
+                {tr("Care Instruction Translator (EN ↔ FR)")}
               </h2>
               <p className="mb-3 text-xs text-muted-foreground">
-                {tr("Translate generic non-identifying medication instructions via MyMemory API.")}
+                {tr("Translate medication schedules and discharge instructions.")}
               </p>
               <form onSubmit={runTranslate} className="space-y-3">
                 <Textarea
@@ -285,12 +285,12 @@ function ClinicalReferenceContent() {
             <div className="rounded-2xl border border-border bg-card p-5">
               <h2 className="mb-2 flex items-center gap-2 text-base font-semibold">
                 <Globe className="size-4 text-primary" />
-                {tr("Ghana Public Health & FDA Drug Recalls")}
+                {tr("Public Health & Drug Safety Alerts")}
               </h2>
               {publicHealth.isLoading && (
                 <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
                   <Loader2 className="size-3.5 animate-spin text-primary" />
-                  {tr("Loading live telemetry…")}
+                  {tr("Loading regional alerts…")}
                 </div>
               )}
               {publicHealth.data && (

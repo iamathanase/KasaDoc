@@ -41,10 +41,10 @@ export function DrugIntelButton({
         disabled={disabled}
         onClick={() => setOpen(true)}
         className="h-7 gap-1 px-2 text-xs text-primary hover:bg-accent"
-        title={tr("Live FDA / RxNorm monograph for {drug}", { drug })}
+        title={tr("Medication safety reference for {drug}", { drug })}
       >
         <Info className="size-3.5" />
-        {tr("FDA / RxNorm")}
+        {tr("Drug Info")}
       </Button>
       <DrugIntelDialog drug={drug} open={open} onOpenChange={setOpen} />
     </>
@@ -79,14 +79,14 @@ export function DrugIntelDialog({
             {drug}
           </DialogTitle>
           <DialogDescription>
-            {tr("Live public pharmacology reference (NIH RxNorm, RxTerms, openFDA, DailyMed).")}
+            {tr("Official pharmacology, warnings, interactions, and recall guidance.")}
           </DialogDescription>
         </DialogHeader>
 
         {query.isLoading && (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin text-primary" />
-            {tr("Fetching official drug monograph…")}
+            {tr("Loading medication monograph…")}
           </div>
         )}
 
@@ -94,27 +94,19 @@ export function DrugIntelDialog({
           <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-danger-strong">
             {query.error instanceof Error
               ? query.error.message
-              : tr("Could not reach public drug reference APIs.")}
+              : tr("Could not load drug reference right now.")}
           </p>
         )}
 
         {data && (
           <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {data.rxcui && (
+            {data.rxcui && (
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-primary">
                   RxCUI: {data.rxcui}
                 </span>
-              )}
-              {data.sources.map((src) => (
-                <span
-                  key={src}
-                  className="rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-                >
-                  {src}
-                </span>
-              ))}
-            </div>
+              </div>
+            )}
 
             {data.recalls.length > 0 && (
               <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3.5 text-danger-strong">

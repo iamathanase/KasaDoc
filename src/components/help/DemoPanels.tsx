@@ -105,7 +105,7 @@ export function WhatsAppDemo({ realLink }: { realLink: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2 bg-primary px-4 py-3 text-primary-foreground">
         <p className="flex items-center gap-2 text-sm font-semibold">
           <MessageCircle className="size-4" />
-          {tr("Live KasaDoc & Clinical Support")}
+          {tr("KasaDoc Clinical & Staff Support")}
         </p>
         {realLink && (
           <a
@@ -167,7 +167,7 @@ export function WhatsAppDemo({ realLink }: { realLink: string }) {
         {busy && (
           <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin text-primary" />
-            {tr("Checking live clinical & platform sources…")}
+            {tr("Preparing reply…")}
           </div>
         )}
         <div ref={end} />

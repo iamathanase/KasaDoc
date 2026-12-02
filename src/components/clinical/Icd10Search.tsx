@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n";
 export function Icd10Search({
   disabled = false,
   onSelect,
-  placeholder = "Search real ICD-10-CM codes (e.g. malaria, hypertension)…",
+  placeholder = "Search ICD-10-CM codes (e.g. malaria, hypertension)…",
 }: {
   disabled?: boolean;
   onSelect: (match: Icd10Match) => void;

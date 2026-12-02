@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LifeBuoy, MessageCircle, Send } from "lucide-react";
-import { SmsCodeDemo, WhatsAppDemo } from "@/components/help/DemoPanels";
+import { WhatsAppDemo } from "@/components/help/DemoPanels";
 import { AppBottomNav } from "@/components/layout/AppBottomNav";
 import { AppTopNav } from "@/components/layout/AppTopNav";
 import { ClientOnly } from "@/components/providers/ClientOnly";
@@ -146,7 +146,7 @@ function HelpCenterContent() {
             <div>
               <h1 className="text-2xl font-semibold">{t("help.title")}</h1>
               <p className="text-xs text-muted-foreground">
-                {tr("Real support tickets, live assistant, and WhatsApp clinician help.")}
+                {tr("Hospital support requests, clinical assistant, and staff help.")}
               </p>
             </div>
           </div>
@@ -266,9 +266,8 @@ function HelpCenterContent() {
         </section>
       </div>
 
-      <div className="mx-auto grid max-w-5xl gap-6 px-4 pb-8 sm:px-8 lg:grid-cols-2">
+      <div className="mx-auto max-w-5xl px-4 pb-8 sm:px-8">
         <WhatsAppDemo realLink={wa} />
-        <SmsCodeDemo />
       </div>
 
       <AppBottomNav />

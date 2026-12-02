@@ -85,7 +85,7 @@ export function DiseaseIntelPanel({
       {query.isFetching && (
         <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin text-primary" />
-          {tr("Learning from NIH MedlinePlus, ICD-10-CM, Wikipedia Medical & OpenAlex…")}
+          {tr("Looking up condition details and diagnosis codes…")}
         </div>
       )}
 
@@ -103,16 +103,6 @@ export function DiseaseIntelPanel({
                 <Globe className="size-4 text-primary" />
                 {p.title}
               </h3>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {p.sources.map((s) => (
-                  <span
-                    key={s}
-                    className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-                  >
-                    {s}
-                  </span>
-                ))}
-              </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               {p.medlinePlusUrl && (
