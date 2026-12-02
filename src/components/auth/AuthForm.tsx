@@ -166,15 +166,15 @@ function AuthFormContent() {
         </div>
         <h1 className="mb-1.5 text-2xl font-semibold">
           {mode === "signup"
-            ? tr("Create your account")
+            ? tr("Create staff account")
             : mode === "forgot"
               ? tr("Reset your password")
-              : tr("Welcome back")}
+              : tr("Hospital & Clinician Sign-In")}
         </h1>
         <p className="mb-6 text-sm text-muted-foreground">
           {mode === "forgot"
-            ? tr("Enter the email address for your account.")
-            : tr("Sign in with your clinician email and password.")}
+            ? tr("Enter the email address for your staff account.")
+            : tr("For doctors and hospital staff managing queues, admissions, AI notes, and treatment. Patients do not need accounts.")}
         </p>
 
         {mode !== "forgot" && caps.data?.googleOAuthReady && (

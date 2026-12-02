@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, HeartPulse, LifeBuoy, Stethoscope, Users } from "lucide-react";
+import { BookOpen, LifeBuoy, Stethoscope, Users } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
 const item =
@@ -38,14 +38,6 @@ export function AppBottomNav() {
         >
           <BookOpen className="size-4" />
           {tr("Hub")}
-        </Link>
-        <Link
-          href="/portal"
-          data-status={pathname.startsWith("/portal") ? "active" : undefined}
-          className={item}
-        >
-          <HeartPulse className="size-4" />
-          {tr("Portal")}
         </Link>
         <Link
           href="/help"

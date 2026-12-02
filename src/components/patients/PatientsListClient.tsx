@@ -7,12 +7,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
+  Clock,
   LoaderCircle,
   Plus,
   Search,
   ShieldCheck,
   Sparkles,
-  Stethoscope,
   UserRound,
   Users,
 } from "lucide-react";
@@ -24,10 +24,10 @@ import { Label } from "@/components/ui/label";
 import { AppBottomNav } from "@/components/layout/AppBottomNav";
 import { AppTopNav } from "@/components/layout/AppTopNav";
 import { QueuePanel } from "@/components/patients/QueuePanel";
-import { createPatient, seedDemoData } from "@/lib/api/clinical";
-import { patientsOptions } from "@/lib/api/queries";
+import { checkInPatient, createPatient, seedDemoData } from "@/lib/api/clinical";
+import { patientsOptions, queueOptions } from "@/lib/api/queries";
 import { patientSchema } from "@/lib/clinical/schemas";
-import { LanguageSwitcher, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 
 export function PatientsListClient() {
   const { tr } = useT();
@@ -36,15 +36,23 @@ export function PatientsListClient() {
   const [page, setPage] = useState(0);
   const [pending, startTransition] = useTransition();
   const { data, isLoading, error: loadError } = useQuery(patientsOptions(filter, page));
+  const { data: queue = [] } = useQuery(queueOptions());
   const queryClient = useQueryClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [reason, setReason] = useState("");
   const [email, setEmail] = useState("");
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsent] = useState(true);
+  const [queueNow, setQueueNow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+
+  const activeQueuePatientIds = new Set(
+    queue.filter((q) => q.status !== "done").map((q) => q.patientId),
+  );
 
   const loadDemo = async () => {
     setSeeding(true);
@@ -53,6 +61,18 @@ export function PatientsListClient() {
       await queryClient.invalidateQueries();
     } finally {
       setSeeding(false);
+    }
+  };
+
+  const quickQueue = async (patientId: string) => {
+    setQueueBusyId(patientId);
+    try {
+      await checkInPatient(patientId, "");
+      await queryClient.invalidateQueries({ queryKey: ["queue"] });
+    } catch {
+      /* Already queued or unavailable */
+    } finally {
+      setQueueBusyId(null);
     }
   };
 
@@ -72,7 +92,13 @@ export function PatientsListClient() {
     setBusy(true);
     try {
       const result = await createPatient(parsed.data);
-      await queryClient.invalidateQueries({ queryKey: ["private-patients"] });
+      if (queueNow) {
+        await checkInPatient(result.id, reason.trim()).catch(() => {});
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["private-patients"] }),
+        queryClient.invalidateQueries({ queryKey: ["queue"] }),
+      ]);
       setOpen(false);
       router.push(`/patients/${result.id}`);
     } catch {
@@ -85,71 +111,76 @@ export function PatientsListClient() {
   return (
     <main className="min-h-dvh bg-background pb-24 md:pb-10">
       <AppTopNav />
-      <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
-        <p className="mb-7 border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm text-warning-strong">
-          {tr(
-            "Ghana pilot · Use test patient information until your clinic’s privacy and AI-processing approvals are complete.",
-          )}
-        </p>
-        <QueuePanel />
-        <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="mb-1 flex items-center gap-2 text-xs font-medium text-primary">
+            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-primary">
               <ShieldCheck className="size-4" />
-              {tr("Private to your account")}
+              {tr("Hospital Staff & Doctor Dashboard · Synthetic pilot")}
             </p>
-            <h1 className="text-3xl font-semibold">{tr("Patients")}</h1>
+            <h1 className="text-2xl font-semibold sm:text-3xl">{tr("Queue & Patient Admissions")}</h1>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={seeding} onClick={loadDemo}>
+            <Button variant="outline" size="sm" disabled={seeding} onClick={loadDemo}>
               <Sparkles />
-              {seeding ? tr("Loading…") : tr("Load demo patients")}
+              {seeding ? tr("Loading…") : tr("Load sample patients")}
             </Button>
             <Button
+              size="sm"
               onClick={() => {
                 setName("");
+                setReason("");
                 setEmail("");
-                setConsent(false);
+                setConsent(true);
+                setQueueNow(true);
                 setError("");
                 setOpen(true);
               }}
             >
               <Plus />
-              {tr("New patient")}
+              {tr("Admit / Add Patient")}
             </Button>
           </div>
         </div>
-        <form
-          className="mb-5 flex max-w-lg gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            startTransition(() => {
-              setFilter(search.trim());
-              setPage(0);
-            });
-          }}
-        >
-          <Input
-            aria-label={tr("Search patients")}
-            placeholder={tr("Search patients by name")}
-            maxLength={120}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-11"
-          />
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={tr("Search")}
-            title={tr("Search")}
-            disabled={pending}
+
+        <QueuePanel />
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{tr("Patient Directory")}</h2>
+          <form
+            className="flex w-full max-w-sm gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              startTransition(() => {
+                setFilter(search.trim());
+                setPage(0);
+              });
+            }}
           >
-            <Search />
-          </Button>
-        </form>
-        <div className="border-y border-border bg-card" aria-busy={pending || isLoading}>
+            <Input
+              aria-label={tr("Search patients")}
+              placeholder={tr("Search patients by name")}
+              maxLength={120}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-10"
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-10 shrink-0"
+              aria-label={tr("Search")}
+              title={tr("Search")}
+              disabled={pending}
+            >
+              <Search className="size-4" />
+            </Button>
+          </form>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-border bg-card" aria-busy={pending || isLoading}>
           {isLoading ? (
-            <div className="flex items-center justify-center py-16">
+            <div className="flex items-center justify-center py-14">
               <LoaderCircle className="size-6 animate-spin text-primary" />
             </div>
           ) : loadError || !data ? (
@@ -159,38 +190,69 @@ export function PatientsListClient() {
                 : tr("Patient records could not be loaded.")}
             </div>
           ) : data.patients.length === 0 ? (
-            <div className="flex flex-col items-center py-16 text-center">
-              <Users className="mb-4 size-9 text-primary" />
-              <h2 className="font-semibold">
-                {filter ? tr("No matching patients") : tr("No patients yet")}
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {filter ? tr("Try a different name.") : tr("Your private patient directory is empty.")}
+            <div className="flex flex-col items-center px-4 py-14 text-center">
+              <Users className="mb-3 size-9 text-primary" />
+              <h3 className="font-semibold">
+                {filter ? tr("No matching patients") : tr("No patients registered yet")}
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {filter
+                  ? tr("Try a different name.")
+                  : tr("Click 'Admit / Add Patient' to register and queue a patient.")}
               </p>
             </div>
           ) : (
-            data.patients.map((patient) => (
-              <Link
-                key={patient.id}
-                href={`/patients/${patient.id}`}
-                className="flex items-center gap-4 border-b border-border px-4 py-5 last:border-0 hover:bg-accent/40"
-              >
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-primary">
-                  <UserRound className="size-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="break-words text-sm font-semibold">{patient.name}</h2>
-                  <p className="mt-1 break-all text-xs text-muted-foreground">
-                    {patient.email || "No contact email"}
-                  </p>
+            data.patients.map((patient) => {
+              const queued = activeQueuePatientIds.has(patient.id);
+              return (
+                <div
+                  key={patient.id}
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 last:border-0 hover:bg-accent/30"
+                >
+                  <Link href={`/patients/${patient.id}`} className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">
+                      <UserRound className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-sm font-semibold">{patient.name}</h3>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {patient.email || tr("Walk-in / Hospital chart")}
+                      </p>
+                    </div>
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    {queued ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary">
+                        <Clock className="size-3" />
+                        {tr("Queued")}
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={queueBusyId === patient.id}
+                        onClick={() => void quickQueue(patient.id)}
+                      >
+                        <Plus />
+                        {tr("Queue")}
+                      </Button>
+                    )}
+                    <Button asChild size="sm" variant="ghost">
+                      <Link href={`/patients/${patient.id}`}>
+                        {tr("Open")}
+                        <ArrowRight />
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
-                <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-              </Link>
-            ))
+              );
+            })
           )}
         </div>
+
         {data && (
-          <div className="mt-5 flex items-center justify-between">
+          <div className="mt-4 flex items-center justify-between">
             <p className="text-xs text-muted-foreground">
               {data.count} patient{data.count === 1 ? "" : "s"}
             </p>
@@ -220,6 +282,7 @@ export function PatientsListClient() {
           </div>
         )}
       </div>
+
       <Dialog
         open={open}
         onOpenChange={(value) => {
@@ -227,8 +290,10 @@ export function PatientsListClient() {
         }}
       >
         <DialogContent>
-          <DialogTitle>{tr("New patient")}</DialogTitle>
-          <DialogDescription>{tr("Private record · Ghana pilot")}</DialogDescription>
+          <DialogTitle>{tr("Admit / Add Patient")}</DialogTitle>
+          <DialogDescription>
+            {tr("Register a patient in the hospital directory (synthetic pilot data).")}
+          </DialogDescription>
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="patient-name">{tr("Patient name")}</Label>
@@ -242,7 +307,17 @@ export function PatientsListClient() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="patient-email">{tr("Patient email (optional)")}</Label>
+              <Label htmlFor="patient-reason">{tr("Chief complaint / Ward note (optional)")}</Label>
+              <Input
+                id="patient-reason"
+                maxLength={200}
+                placeholder={tr("e.g. Fever & chills, BP check, triage")}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="patient-email">{tr("Hospital contact / referral email (optional)")}</Label>
               <Input
                 id="patient-email"
                 type="email"
@@ -254,14 +329,22 @@ export function PatientsListClient() {
             </div>
             <div className="flex items-start gap-3">
               <Checkbox
+                id="queue-now"
+                checked={queueNow}
+                onCheckedChange={(v) => setQueueNow(v === true)}
+              />
+              <Label htmlFor="queue-now" className="text-sm leading-5">
+                {tr("Add to today's queue immediately")}
+              </Label>
+            </div>
+            <div className="flex items-start gap-3">
+              <Checkbox
                 id="transfer-consent"
                 checked={consent}
                 onCheckedChange={(v) => setConsent(v === true)}
               />
               <Label htmlFor="transfer-consent" className="text-sm leading-5">
-                {tr(
-                  "Patient agrees to receive or export their records for transfer to another hospital.",
-                )}
+                {tr("Allow hospital transfer / FHIR record export")}
               </Label>
             </div>
             {error && (
@@ -270,7 +353,7 @@ export function PatientsListClient() {
               </p>
             )}
             <Button disabled={busy} className="w-full">
-              {busy ? tr("Saving…") : tr("Create patient")}
+              {busy ? tr("Saving…") : tr("Register & Open Chart")}
             </Button>
           </form>
         </DialogContent>

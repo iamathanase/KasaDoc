@@ -44,7 +44,7 @@ export function WhatsAppDemo({ realLink }: { realLink: string }) {
     {
       from: "assistant",
       text: tr(
-        "Hello! Ask me about KasaDoc accounts, 6-digit portal access, FHIR hospital transfers, or any disease, ICD-10 code, or medication worldwide.",
+        "Hello! Ask me about managing hospital queues, admissions, AI English transcription from Twi/French, FHIR transfers, or any disease or medication worldwide.",
       ),
       at: now(),
     },
@@ -176,7 +176,7 @@ export function WhatsAppDemo({ realLink }: { realLink: string }) {
       <form onSubmit={send} className="flex gap-2 border-t border-border p-2.5">
         <Input
           aria-label={tr("Ask about KasaDoc, sign-in, diseases, or drugs")}
-          placeholder={tr("Ask about sign-in, portal 2FA, malaria, typhoid, amoxicillin…")}
+          placeholder={tr("Ask about queues, AI transcription, malaria, amoxicillin…")}
           value={text}
           maxLength={600}
           onChange={(e) => setText(e.target.value)}
@@ -270,11 +270,11 @@ export function SmsCodeDemo() {
       <div className="mt-4 rounded-xl border border-border bg-secondary/40 p-3.5 text-xs text-muted-foreground">
         <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-foreground">
           <ShieldCheck className="size-4 text-primary" />
-          {tr("Need Patient 2FA or Password Reset?")}
+          {tr("Hospital & Clinician Access")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" variant="outline" className="h-8 text-xs">
-            <Link href="/portal">{tr("Patient Portal (TOTP 2FA)")}</Link>
+            <Link href="/patients">{tr("Queue & Admissions")}</Link>
           </Button>
           <Button asChild size="sm" variant="outline" className="h-8 text-xs">
             <Link href="/auth">{tr("Clinician Sign-in / Reset")}</Link>

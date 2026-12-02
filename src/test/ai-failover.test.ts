@@ -98,4 +98,34 @@ describe("OpenAI <-> Gemini failover", () => {
     expect(result.text).toBe("Patient reports headache and chills since yesterday.");
     expect(result.provider).toBe("gemini");
   });
+
+  it("translates Twi speech from OpenAI transcription into written English for the doctor", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+
+    const fetchMock = vi.fn(async (url: string | URL) => {
+      const target = String(url);
+      if (target.includes("/v1/audio/transcriptions")) {
+        return new Response(JSON.stringify({ text: "Me ti ye me ya na me ho hye me." }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (target.includes("/v1/chat/completions")) {
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: "I have a headache and fever." } }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const blob = new Blob(["audio-bytes"], { type: "audio/webm" });
+    const result = await transcribeAudioFile(blob, "tw");
+    expect(result.text).toBe("I have a headache and fever.");
+    expect(result.provider).toBe("openai");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

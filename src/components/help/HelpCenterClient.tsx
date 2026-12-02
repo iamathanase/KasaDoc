@@ -160,7 +160,7 @@ function HelpCenterContent() {
           </div>
           <div className="mt-7 flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link href="/portal">{t("help.portal")}</Link>
+              <Link href="/patients">{tr("Queue & Patients")}</Link>
             </Button>
             {wa && (
               <Button asChild>

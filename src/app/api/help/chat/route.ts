@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       }
 
       const systemPrompt =
-        "You are KasaDoc's real support and clinical-reference assistant. Answer concisely and accurately about KasaDoc (clinician accounts, patient portal with 6-digit TOTP authenticator, HL7 FHIR R4 hospital transfers, live consultation workspace, and global clinical reference lookup). Do not give autonomous personal medical diagnosis; encourage users to consult a licensed clinician for personal care. Use any supplied live medical reference context when relevant.";
+        "You are KasaDoc's real support and clinical-reference assistant for hospital staff and doctors. Answer concisely and accurately about KasaDoc (doctor & staff login, managing patient queues and admissions, multilingual Twi/French/English voice-to-English clinical drafting, HL7 FHIR R4 hospital transfers, and global clinical reference lookup). Patients do not need accounts. Do not give autonomous personal medical diagnosis; use any supplied live medical reference context when relevant.";
       const userPrompt = disease?.summary
         ? `Question: ${message}\n\nLive medical reference (${disease.title}): ${disease.summary}`
         : message;
@@ -108,24 +108,24 @@ export async function POST(request: Request) {
     if (topic === "records") {
       return NextResponse.json({
         reply:
-          "To open your visit history, go to the Patient Portal (/portal), sign in with the exact email your clinician saved (and have portal access enabled on your record), then enter your 6-digit TOTP authenticator code. Records are never stored in browser storage.",
-        citations: [{ label: "Open Patient Portal", url: "/portal" }],
+          "Patients do not need accounts. Doctors and hospital administrative staff sign in at /auth, manage queues and admissions in /patients, and record consultations where AI translates Twi, French, or English into written English notes.",
+        citations: [{ label: "Open Queue & Patients", url: "/patients" }],
         source: "kasadoc-guide",
       });
     }
     if (topic === "transfer") {
       return NextResponse.json({
         reply:
-          "Your clinician can export your complete history as readable text or an HL7 FHIR R4 bundle once your transfer consent is saved on your patient record. Open any patient in /patients, check 'Patient agrees to receive or export their records', save, and click 'Prepare record'.",
-        citations: [{ label: "Open Patients Workspace", url: "/patients" }],
+          "Doctors and staff can export a patient's complete history as readable text or an HL7 FHIR R4 bundle once patient transfer consent is saved on their record in /patients.",
+        citations: [{ label: "Open Queue & Patients", url: "/patients" }],
         source: "kasadoc-guide",
       });
     }
     if (topic === "code") {
       return NextResponse.json({
         reply:
-          "KasaDoc's Patient Portal uses a 6-digit TOTP code (Google Authenticator, Microsoft Authenticator, or any TOTP app) to reach aal2 assurance before unlocking health records. Codes refresh every 30 seconds.",
-        citations: [{ label: "Open Patient Portal", url: "/portal" }],
+          "Only doctors and hospital administrative staff sign in at /auth with email and password. Patients do not need any login or authenticator code.",
+        citations: [{ label: "Staff Sign-In", url: "/auth" }],
         source: "kasadoc-guide",
       });
     }

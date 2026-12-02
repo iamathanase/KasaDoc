@@ -48,7 +48,7 @@ const DRAFT_INSTRUCTIONS =
   "as the bare number with no units or comments (else empty string; bp as 120/80); " +
   "up to 5 possible ICD-10 codes supported by the statements, each labelled as a possibility. " +
   "Mark every inferred assessment as a possibility requiring clinician review. " +
-  "If there is insufficient evidence, write Not documented. Preserve the source's language where helpful. " +
+  "If there is insufficient evidence, write Not documented. Always write subjective, objective, assessment, and plan clearly in written English for the attending doctor, translating any Twi or French clinical statements accurately. " +
   "No identifying names, emails or IDs.";
 
 async function gatherReferenceKnowledge(statements: string): Promise<UniversalDiseaseProfile[]> {
@@ -300,6 +300,106 @@ export async function generateSoapDraft(statements: string, history: HistoryEntr
   return buildKnowledgeGroundedFallbackDraft(statements, history, knowledge);
 }
 
+export async function translateTextToEnglish(
+  rawText: string,
+  sourceLang: "en" | "tw" | "fr" = "tw",
+): Promise<string> {
+  const clean = rawText.trim();
+  if (!clean) return clean;
+  if (sourceLang === "en" && /^[\x20-\x7E\r\n]+$/.test(clean)) {
+    return clean;
+  }
+
+  const openAiKey = process.env.OPENAI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const prompt =
+    `Translate the following clinical patient or consultation statement (from ${sourceLang === "tw" ? "Twi / Akan" : sourceLang === "fr" ? "French" : "Twi, French, or English"}) ` +
+    `into clear, natural written English for the attending doctor. Preserve all symptoms, timings, medications, allergies, and numbers faithfully. Output only the English translation.`;
+
+  if (openAiKey) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${openAiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_DRAFT_MODEL || "gpt-4o-mini",
+          messages: [
+            { role: "system", content: prompt },
+            { role: "user", content: clean },
+          ],
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const out = data.choices?.[0]?.message?.content?.trim();
+        if (out) return out;
+      }
+    } catch {
+      // Fall back to Gemini below
+    }
+  }
+
+  if (geminiKey) {
+    for (const model of [
+      process.env.GEMINI_DRAFT_MODEL || "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite-preview",
+      "gemini-3.5-flash",
+    ]) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "x-goog-api-key": geminiKey,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: prompt }] },
+              contents: [{ role: "user", parts: [{ text: clean }] }],
+            }),
+            signal: AbortSignal.timeout(12000),
+          },
+        );
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const out = (
+          data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? ""
+        ).trim();
+        if (out) return out;
+      } catch {
+        // Try next model
+      }
+    }
+  }
+
+  // Fallback to free public MyMemory API when AI keys are unavailable
+  try {
+    const pair = sourceLang === "fr" ? "fr|en" : "ak|en";
+    const mm = await fetch(
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 500))}&langpair=${encodeURIComponent(pair)}`,
+      { signal: AbortSignal.timeout(8000) },
+    );
+    if (mm.ok) {
+      const data = (await mm.json()) as { responseData?: { translatedText?: string } };
+      const out = data.responseData?.translatedText?.trim();
+      if (out) return out;
+    }
+  } catch {
+    /* Return original text if translation service is unavailable */
+  }
+
+  return clean;
+}
+
 async function transcribeWithOpenAI(
   file: Blob,
   language: "en" | "tw" | "fr",
@@ -338,7 +438,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return Buffer.from(ab).toString("base64");
 }
 
-async function transcribeWithGemini(file: Blob, prompt: string, apiKey: string) {
+async function transcribeWithGemini(file: Blob, spoken: string, apiKey: string) {
   const models = [
     process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-3.5-transcribe",
     "gemini-3.5-flash-lite",
@@ -347,6 +447,12 @@ async function transcribeWithGemini(file: Blob, prompt: string, apiKey: string) 
   ];
   const baseMime = file.type && file.type.startsWith("audio/") ? file.type.split(";")[0] : "audio/webm";
   const base64Audio = await blobToBase64(file);
+
+  const geminiPrompt =
+    `Listen to this clinical consultation (mainly spoken in ${spoken}; speakers may speak Twi/Akan, French, or English, or switch between languages). ` +
+    `Transcribe and translate everything clearly into fluent, accurate written ENGLISH for the attending doctor. ` +
+    `Preserve all symptoms, timings, allergies, medications, and numbers faithfully. ` +
+    `Output only the clear English clinical text with no markdown or extra commentary.`;
 
   let lastStatus = 0;
   for (const model of models) {
@@ -364,9 +470,7 @@ async function transcribeWithGemini(file: Blob, prompt: string, apiKey: string) 
               {
                 role: "user",
                 parts: [
-                  {
-                    text: `${prompt} Output only the verbatim transcript text with no markdown or extra commentary.`,
-                  },
+                  { text: geminiPrompt },
                   { inlineData: { mimeType: baseMime, data: base64Audio } },
                 ],
               },
@@ -402,7 +506,7 @@ export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "f
   }
 
   const spoken = { en: "English", tw: "Twi (Akan)", fr: "French" }[language];
-  const prompt = `Clinical consultation in Ghana, mainly in ${spoken}; speakers may switch between English, Twi and French. Transcribe faithfully in the language spoken; do not translate or summarise.`;
+  const prompt = `Clinical consultation in Ghana, mainly in ${spoken}; speakers may switch between English, Twi and French. Transcribe accurately.`;
 
   let openAiStatus = 0;
   if (openAiKey) {
@@ -410,7 +514,8 @@ export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "f
       const res = await transcribeWithOpenAI(file, language, prompt, openAiKey);
       openAiStatus = res.status;
       if (res.ok && res.text) {
-        return { text: res.text.slice(0, 20000), provider: "openai" as const };
+        const englishText = await translateTextToEnglish(res.text, language);
+        return { text: englishText.slice(0, 20000), provider: "openai" as const };
       }
     } catch {
       openAiStatus = 0;
@@ -418,7 +523,7 @@ export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "f
   }
 
   if (geminiKey) {
-    const res = await transcribeWithGemini(file, prompt, geminiKey);
+    const res = await transcribeWithGemini(file, spoken, geminiKey);
     if (res.ok && res.text) {
       return { text: res.text.slice(0, 20000), provider: "gemini" as const };
     }

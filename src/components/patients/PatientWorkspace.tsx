@@ -11,7 +11,6 @@ import {
   FileText,
   Loader2,
   LoaderCircle,
-  Mail,
   Save,
   ShieldCheck,
   Sparkles,
@@ -26,7 +25,6 @@ import { AppBottomNav } from "@/components/layout/AppBottomNav";
 import { AppTopNav } from "@/components/layout/AppTopNav";
 import { FloatingDock } from "@/components/consultation/FloatingDock";
 import { VisitRecorder } from "./VisitRecorder";
-import { EmailRecordDialog } from "./EmailRecordDialog";
 import {
   StructuredNote,
   emptySoap,
@@ -145,7 +143,6 @@ function PatientWorkspaceContent({
   const [email, setEmail] = useState(patient.email);
   const [consent, setConsent] = useState(patient.transfer_consent);
   const [transfer, setTransfer] = useState<{ text: string; fhir: string } | null>(null);
-  const [portal, setPortal] = useState(patient.portal_access);
 
   useEffect(() => {
     const beforeUnload = (e: BeforeUnloadEvent) => {
@@ -248,7 +245,7 @@ function PatientWorkspaceContent({
       name,
       email,
       transferConsent: consent,
-      portalAccess: portal,
+      portalAccess: false,
     });
     if (!parsed.success) {
       setError("Enter a name and a valid contact email, or leave email empty.");
@@ -297,23 +294,28 @@ function PatientWorkspaceContent({
       <AppTopNav
         rightSlot={<QueueButton patientId={patientId} />}
       />
-      <div className="mx-auto max-w-6xl px-5 py-7 sm:px-8">
-        <p className="mb-6 border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm text-warning-strong">
-          {tr(
-            "Ghana pilot · Test patient data only until your clinic’s privacy approvals are complete. AI drafts are not medical advice.",
-          )}
-        </p>
-        <div className="mb-8 flex items-start gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-primary">
-            <UserRound />
-          </span>
-          <div className="min-w-0">
-            <h1 className="break-words text-2xl font-semibold">{patient.name}</h1>
-            <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="size-3.5" />
-              {tr("Private record · {count} saved visits", { count: history.count })}
-            </p>
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-primary">
+              <UserRound className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="break-words text-2xl font-semibold">{patient.name}</h1>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <ShieldCheck className="size-3.5 text-primary" />
+                <span>{tr("Hospital Chart · {count} saved visits", { count: history.count })}</span>
+                <span>·</span>
+                <span>{tr("AI Pilot Mode")}</span>
+              </p>
+            </div>
           </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/patients">
+              <ArrowLeft />
+              {tr("Back to Queue")}
+            </Link>
+          </Button>
         </div>
         {error && (
           <p
@@ -336,9 +338,11 @@ function PatientWorkspaceContent({
               <h2 className="font-semibold">{tr("New visit")}</h2>
             </div>
             <form onSubmit={save} className="space-y-5">
-              <div className="space-y-2">
+              <div className="space-y-3 rounded-2xl border border-border bg-card/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label htmlFor="statements">{tr("Patient statements")}</Label>
+                  <Label htmlFor="statements" className="text-sm font-semibold">
+                    {tr("Hands-free consultation capture (English output)")}
+                  </Label>
                   <div className="flex flex-wrap gap-1.5">
                     {SYNTHETIC_TEMPLATES.map((tpl) => (
                       <button
@@ -357,19 +361,20 @@ function PatientWorkspaceContent({
                     ))}
                   </div>
                 </div>
-                <Textarea
-                  id="statements"
-                  placeholder={tr("Patient's own words and observations from this visit…")}
-                  value={statements}
-                  maxLength={20000}
-                  required
-                  disabled={busy !== null}
-                  onChange={(e) => {
-                    setStatements(e.target.value);
-                    setReviewed(false);
-                  }}
-                  className="min-h-40 bg-card"
-                />
+                <div className="flex items-start gap-2.5 rounded-xl bg-secondary/60 px-3 py-2.5">
+                  <Checkbox
+                    id="synthetic-only"
+                    disabled={busy !== null}
+                    checked={synthetic}
+                    onCheckedChange={(v) => setSynthetic(v === true)}
+                  />
+                  <Label
+                    htmlFor="synthetic-only"
+                    className="text-xs leading-5 text-foreground"
+                  >
+                    {tr("Enable Kasa AI (confirm clinic AI privacy clearance / synthetic pilot data).")}
+                  </Label>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <VisitRecorder
                     patientId={patientId}
@@ -383,8 +388,8 @@ function PatientWorkspaceContent({
                       setReviewed(false);
                       setStatus(
                         autoDraft
-                          ? tr("Recording transcribed. Kasa AI is drafting the note…")
-                          : tr("Recording transcribed. Check the text, then draft with Kasa AI."),
+                          ? tr("Recording translated to English. Kasa AI is drafting the note…")
+                          : tr("Recording translated to English. Review or click Draft with Kasa AI."),
                       );
                       if (autoDraft) void draft(next);
                     }}
@@ -393,30 +398,29 @@ function PatientWorkspaceContent({
                     {statements.length.toLocaleString()} / 20,000
                   </p>
                 </div>
-                <p className="text-xs text-muted-foreground">{t("rec.hint")}</p>
-                <label className="flex items-center gap-2 text-xs">
-                  <Checkbox
-                    checked={autoDraft}
-                    onCheckedChange={(v) => setAutoDraft(v === true)}
-                  />
-                  {tr("Draft the note automatically after recording")}
-                </label>
-              </div>
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  id="synthetic-only"
+                <Textarea
+                  id="statements"
+                  placeholder={tr("Written English statements from the visit (auto-filled when you stop recording)…")}
+                  value={statements}
+                  maxLength={20000}
+                  required
                   disabled={busy !== null}
-                  checked={synthetic}
-                  onCheckedChange={(v) => setSynthetic(v === true)}
+                  onChange={(e) => {
+                    setStatements(e.target.value);
+                    setReviewed(false);
+                  }}
+                  className="min-h-36 bg-card"
                 />
-                <Label
-                  htmlFor="synthetic-only"
-                  className="text-xs leading-5 text-muted-foreground"
-                >
-                  {tr(
-                    "I confirm the current statements and all saved history are synthetic test data. AI processing uses metered credits; names and contact fields are not sent.",
-                  )}
-                </Label>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <label className="flex items-center gap-2 text-foreground">
+                    <Checkbox
+                      checked={autoDraft}
+                      onCheckedChange={(v) => setAutoDraft(v === true)}
+                    />
+                    {tr("Auto-draft SOAP, vitals & diagnosis codes after recording")}
+                  </label>
+                  <span>{t("rec.hint")}</span>
+                </div>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -514,19 +518,7 @@ function PatientWorkspaceContent({
                     onCheckedChange={(v) => setConsent(v === true)}
                   />
                   <Label htmlFor="record-consent" className="text-sm leading-5">
-                    {tr("Patient agrees to receive or export their records for hospital transfer.")}
-                  </Label>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="record-portal"
-                    checked={portal}
-                    disabled={busy !== null || !email.trim()}
-                    onCheckedChange={(v) => setPortal(v === true)}
-                  />
-                  <Label htmlFor="record-portal" className="text-sm leading-5">
-                    Let the patient view this history in the patient portal (signs in with this
-                    email plus a 6-digit code).
+                    {tr("Allow exporting records for hospital transfer (FHIR / summary).")}
                   </Label>
                 </div>
                 <Button variant="outline" disabled={busy !== null}>
@@ -535,10 +527,7 @@ function PatientWorkspaceContent({
               </form>
             </details>
             <section>
-              <h2 className="mb-4 text-sm font-semibold">{tr("Hospital transfer")}</h2>
-              <p className="mb-4 break-all text-sm text-muted-foreground">
-                {patient.email || "No patient email saved"}
-              </p>
+              <h2 className="mb-3 text-sm font-semibold">{tr("Hospital transfer")}</h2>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
@@ -553,23 +542,6 @@ function PatientWorkspaceContent({
                     <Button onClick={() => downloadText(transfer.text)}>
                       <Download />
                       {tr("Download record")}
-                    </Button>
-                    {patient.email && (
-                      <EmailRecordDialog
-                        to={patient.email}
-                        name={patient.name}
-                        count={history.count}
-                        onSent={setStatus}
-                      />
-                    )}
-                    <Button asChild variant="outline">
-                      <a
-                        href={`https://wa.me/?text=${encodeURIComponent(`Hello ${patient.name},\n\nYour KasaDoc visit record (${history.count} visits) is attached as a file for your next hospital. Please keep it private.\n\nKasaDoc`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        WhatsApp
-                      </a>
                     </Button>
                     <Button
                       variant="outline"
@@ -587,14 +559,10 @@ function PatientWorkspaceContent({
                   </>
                 )}
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">
+              <p className="mt-2.5 text-xs text-muted-foreground">
                 {patient.transfer_consent
-                  ? tr("Patient permission recorded. Keep downloaded records private.")
-                  : tr("Save patient permission before preparing a transfer.")}
-              </p>
-              <p className="mt-4 flex items-start gap-2 text-xs text-warning-strong">
-                <Mail className="mt-0.5 size-4 shrink-0" />
-                {tr("Email delivery is not connected. No patient records will be sent by email yet.")}
+                  ? tr("Transfer export ready once at least one visit is saved.")
+                  : tr("Enable transfer permission under Patient details above to export.")}
               </p>
             </section>
             <section className="border-t border-border pt-6">

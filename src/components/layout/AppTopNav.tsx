@@ -6,7 +6,6 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
-  HeartPulse,
   LifeBuoy,
   LogIn,
   LogOut,
@@ -25,7 +24,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Consult", icon: Stethoscope, match: (p: string) => p === "/" },
   {
     href: "/patients",
-    label: "Patients",
+    label: "Queue & Patients",
     icon: Users,
     match: (p: string) => p.startsWith("/patients"),
   },
@@ -34,12 +33,6 @@ const NAV_ITEMS = [
     label: "Clinical Hub",
     icon: BookOpen,
     match: (p: string) => p.startsWith("/reference"),
-  },
-  {
-    href: "/portal",
-    label: "Portal",
-    icon: HeartPulse,
-    match: (p: string) => p.startsWith("/portal"),
   },
   {
     href: "/help",

@@ -179,6 +179,30 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
     }
   };
 
+  const deliverBrowserSpeech = async (rawSpeech: string) => {
+    let finalText = rawSpeech.trim();
+    if (!finalText) return;
+    if (spoken !== "en") {
+      try {
+        const res = await fetch("/api/clinical-intel/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: finalText.slice(0, 2000), from: spoken, to: "en" }),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { translatedText?: string };
+          if (json.translatedText?.trim()) {
+            finalText = json.translatedText.trim();
+          }
+        }
+      } catch {
+        /* Keep captured text if offline translation fails */
+      }
+    }
+    setFallbackNotice(tr("Transcribed via browser speech fallback."));
+    onText(finalText);
+  };
+
   const stopRecording = () => {
     stopSpeechRecognition();
     if (speechOnlyMode.current) {
@@ -190,8 +214,7 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
         onError(tr("Nothing was recorded."));
         return;
       }
-      setFallbackNotice(tr("Transcribed via browser speech fallback."));
-      onText(text);
+      void deliverBrowserSpeech(text);
       return;
     }
     recorder.current?.stop();
@@ -253,8 +276,7 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
         const blob = new Blob(chunks.current, { type });
         if (!blob.size) {
           if (capturedSpeech) {
-            setFallbackNotice(tr("Transcribed via browser speech fallback."));
-            onText(capturedSpeech);
+            await deliverBrowserSpeech(capturedSpeech);
           } else {
             onError(tr("Nothing was recorded."));
           }
@@ -275,8 +297,7 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
           onText(result.text);
         } catch (e) {
           if (capturedSpeech) {
-            setFallbackNotice(tr("Transcribed via browser speech fallback."));
-            onText(capturedSpeech);
+            await deliverBrowserSpeech(capturedSpeech);
           } else {
             onError(
               e instanceof Error
@@ -352,6 +373,9 @@ export function VisitRecorder({ patientId, synthetic, disabled, onText, onError 
       {fallbackNotice && state === "idle" && (
         <p className="text-xs text-muted-foreground">{fallbackNotice}</p>
       )}
+      <p className="text-[11px] text-muted-foreground">
+        {tr("Speak Twi, French, or English — AI automatically writes clear English for the doctor.")}
+      </p>
     </div>
   );
 }
