@@ -25,7 +25,7 @@ export async function GET() {
     probe("https://rxnav.nlm.nih.gov/REST/version.json"),
     probe("https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?terms=malaria&maxList=1"),
     probe("https://api.fda.gov/drug/label.json?limit=1"),
-    probe("https://api.openalex.org/works?search=malaria&per-page=1"),
+    probe("https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=malaria&pageSize=1&format=json"),
   ]);
 
   return NextResponse.json({
@@ -35,12 +35,19 @@ export async function GET() {
       { id: "rxnorm", name: "NIH RxNorm Pharmacology", ...rxnorm },
       { id: "icd10", name: "NIH ClinicalTables ICD-10-CM", ...icd10 },
       { id: "openfda", name: "openFDA Labels & Recalls", ...openfda },
-      { id: "literature", name: "OpenAlex / Europe PMC Research", ...literature },
+      { id: "literature", name: "Europe PMC / OpenAlex Research", ...literature },
       {
         id: "openai",
         name: "OpenAI Clinical Engine",
         ok: Boolean(process.env.OPENAI_API_KEY),
         status: process.env.OPENAI_API_KEY ? 200 : 0,
+        latencyMs: 0,
+      },
+      {
+        id: "gemini",
+        name: "Gemini Clinical Failover",
+        ok: Boolean(process.env.GEMINI_API_KEY),
+        status: process.env.GEMINI_API_KEY ? 200 : 0,
         latencyMs: 0,
       },
     ],

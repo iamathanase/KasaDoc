@@ -109,27 +109,68 @@ function buildKnowledgeGroundedFallbackDraft(
   };
 }
 
-export async function generateSoapDraft(statements: string, history: HistoryEntry[]) {
-  const knowledge = await gatherReferenceKnowledge(statements);
-  const apiKey = process.env.OPENAI_API_KEY;
-
-  if (!apiKey) {
-    return buildKnowledgeGroundedFallbackDraft(statements, history, knowledge);
+function parseAndNormalizeDraft(rawNote: string) {
+  const cleaned = rawNote
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  if (!cleaned) {
+    throw new Error(
+      "AI did not complete a draft. Your statements are unchanged; no automatic retry was made.",
+    );
+  }
+  if (cleaned.length > 30000) {
+    throw new Error("The AI draft exceeded the note limit. Your statements are unchanged.");
   }
 
-  const model = process.env.OPENAI_DRAFT_MODEL || "gpt-4o-mini";
-  const clinicalInput = JSON.parse(buildClinicalContext(statements, history)) as Record<
-    string,
-    unknown
-  >;
-  clinicalInput.referenceKnowledge = knowledge.map((k) => ({
-    query: k.query,
-    title: k.title,
-    summary: k.summary,
-    icd10Matches: k.icd10Codes.slice(0, 4).map((c) => `${c.code}: ${c.label}`),
-    sources: k.sources,
-  }));
+  let parsed: {
+    subjective?: string;
+    objective?: string;
+    assessment?: string;
+    plan?: string;
+    vitals?: Record<string, string>;
+    diagnoses?: { code: string; label: string }[];
+  };
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    throw new Error(
+      "AI returned an unreadable draft. Write the note manually; no automatic retry was made.",
+    );
+  }
 
+  const diagnoses = (Array.isArray(parsed.diagnoses) ? parsed.diagnoses : [])
+    .filter((d) => d && /^[A-Z][0-9]{2}(\.[0-9A-Z]{1,4})?$/.test(String(d.code)))
+    .slice(0, 5)
+    .map((d) => ({ code: String(d.code), label: String(d.label ?? "").slice(0, 160) }));
+
+  const rawVitals = parsed.vitals ?? {};
+  const vitals = Object.fromEntries(
+    VITAL_KEYS.map((k) => [
+      k,
+      String(rawVitals[k] ?? "")
+        .trim()
+        .match(/^\d{1,3}(\.\d)?(\/\d{1,3})?/)?.[0] ?? "",
+    ]),
+  );
+
+  return {
+    soap: {
+      subjective: String(parsed.subjective ?? "Not documented."),
+      objective: String(parsed.objective ?? "Not documented."),
+      assessment: String(parsed.assessment ?? "Not documented."),
+      plan: String(parsed.plan ?? "Not documented."),
+    },
+    vitals,
+    diagnoses,
+  };
+}
+
+class RefusalError extends Error {}
+
+async function draftWithOpenAI(clinicalInput: Record<string, unknown>, apiKey: string) {
+  const model = process.env.OPENAI_DRAFT_MODEL || "gpt-4o-mini";
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -151,18 +192,11 @@ export async function generateSoapDraft(statements: string, history: HistoryEntr
         },
       },
     }),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
-    if (response.status === 402) {
-      throw new Error("AI credits are required. You can still save a manual note.");
-    }
-    if (response.status === 429) {
-      throw new Error("AI is currently busy. Wait before requesting another draft.");
-    }
-    throw new Error(
-      `AI drafting is unavailable (${response.status}). Your statements are unchanged; no automatic retry was made.`,
-    );
+    throw new Error(`OpenAI drafting failed (${response.status}).`);
   }
 
   const payload = (await response.json()) as {
@@ -170,105 +204,233 @@ export async function generateSoapDraft(statements: string, history: HistoryEntr
   };
   const message = payload.choices?.[0]?.message;
   if (message?.refusal) {
-    throw new Error("AI declined this request. Write the note manually; do not retry with altered wording.");
-  }
-
-  const note = message?.content ?? "";
-  if (!note.trim()) {
-    throw new Error(
-      "AI did not complete a draft. Your statements are unchanged; no automatic retry was made.",
+    throw new RefusalError(
+      "AI declined this request. Write the note manually; do not retry with altered wording.",
     );
   }
-  if (note.length > 30000) {
-    throw new Error("The AI draft exceeded the note limit. Your statements are unchanged.");
-  }
-
-  let parsed: {
-    subjective: string;
-    objective: string;
-    assessment: string;
-    plan: string;
-    vitals: Record<string, string>;
-    diagnoses: { code: string; label: string }[];
-  };
-  try {
-    parsed = JSON.parse(note);
-  } catch {
-    throw new Error(
-      "AI returned an unreadable draft. Write the note manually; no automatic retry was made.",
-    );
-  }
-
-  const diagnoses = parsed.diagnoses
-    .filter((d) => /^[A-Z][0-9]{2}(\.[0-9A-Z]{1,4})?$/.test(d.code))
-    .slice(0, 5)
-    .map((d) => ({ code: d.code, label: d.label.slice(0, 160) }));
-
-  const vitals = Object.fromEntries(
-    VITAL_KEYS.map((k) => [
-      k,
-      String(parsed.vitals[k] ?? "")
-        .trim()
-        .match(/^\d{1,3}(\.\d)?(\/\d{1,3})?/)?.[0] ?? "",
-    ]),
-  );
-
-  return {
-    soap: {
-      subjective: parsed.subjective,
-      objective: parsed.objective,
-      assessment: parsed.assessment,
-      plan: parsed.plan,
-    },
-    vitals,
-    diagnoses,
-  };
+  return parseAndNormalizeDraft(message?.content ?? "");
 }
 
-export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "fr") {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "Transcription is not configured (missing OPENAI_API_KEY). Your recording was not saved; please type the statements.",
-    );
+async function draftWithGemini(clinicalInput: Record<string, unknown>, apiKey: string) {
+  const models = [
+    process.env.GEMINI_DRAFT_MODEL || "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.5-flash",
+    "gemini-flash-latest",
+  ];
+  const systemText =
+    `${DRAFT_INSTRUCTIONS} Return strictly valid JSON with keys: ` +
+    `subjective, objective, assessment, plan, vitals (${VITAL_KEYS.join(", ")}), diagnoses (array of {code, label}).`;
+
+  let lastError: Error = new Error("Gemini drafting unavailable.");
+  for (const model of models) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "x-goog-api-key": apiKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText }] },
+            contents: [{ role: "user", parts: [{ text: JSON.stringify(clinicalInput) }] }],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!response.ok) {
+        lastError = new Error(`Gemini ${model} failed (${response.status}).`);
+        continue;
+      }
+      const payload = (await response.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+      return parseAndNormalizeDraft(text);
+    } catch (err) {
+      lastError = err instanceof Error ? err : lastError;
+    }
+  }
+  throw lastError;
+}
+
+export async function generateSoapDraft(statements: string, history: HistoryEntry[]) {
+  const knowledge = await gatherReferenceKnowledge(statements);
+  const openAiKey = process.env.OPENAI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+
+  if (!openAiKey && !geminiKey) {
+    return buildKnowledgeGroundedFallbackDraft(statements, history, knowledge);
   }
 
-  const spoken = { en: "English", tw: "Twi (Akan)", fr: "French" }[language];
+  const clinicalInput = JSON.parse(buildClinicalContext(statements, history)) as Record<
+    string,
+    unknown
+  >;
+  clinicalInput.referenceKnowledge = knowledge.map((k) => ({
+    query: k.query,
+    title: k.title,
+    summary: k.summary,
+    icd10Matches: k.icd10Codes.slice(0, 4).map((c) => `${c.code}: ${c.label}`),
+    sources: k.sources,
+  }));
+
+  if (openAiKey) {
+    try {
+      return await draftWithOpenAI(clinicalInput, openAiKey);
+    } catch (err) {
+      if (err instanceof RefusalError) throw err;
+      if (!geminiKey) {
+        return buildKnowledgeGroundedFallbackDraft(statements, history, knowledge);
+      }
+    }
+  }
+
+  if (geminiKey) {
+    try {
+      return await draftWithGemini(clinicalInput, geminiKey);
+    } catch {
+      return buildKnowledgeGroundedFallbackDraft(statements, history, knowledge);
+    }
+  }
+
+  return buildKnowledgeGroundedFallbackDraft(statements, history, knowledge);
+}
+
+async function transcribeWithOpenAI(
+  file: Blob,
+  language: "en" | "tw" | "fr",
+  prompt: string,
+  apiKey: string,
+) {
   const form = new FormData();
   form.set("model", process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-transcribe");
   form.set("file", file, "visit.webm");
   if (language !== "tw") {
     form.set("language", language);
   }
-  form.set(
-    "prompt",
-    `Clinical consultation in Ghana, mainly in ${spoken}; speakers may switch between English, Twi and French. Transcribe faithfully in the language spoken; do not translate or summarise.`,
-  );
+  form.set("prompt", prompt);
 
   const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
+    headers: { Authorization: `Bearer ${apiKey}` },
     body: form,
+    signal: AbortSignal.timeout(25000),
   });
 
   if (!response.ok) {
-    if (response.status === 402) {
-      throw new Error("AI credits are required for transcription. You can still type statements.");
-    }
-    if (response.status === 429) {
-      throw new Error("Transcription is busy. Wait before trying again.");
-    }
-    throw new Error(
-      `Transcription is unavailable (${response.status}). Your recording was not saved; please type the statements.`,
-    );
+    return { ok: false as const, status: response.status, text: "" };
   }
 
   const data = (await response.json()) as { text?: string };
   const text = (data.text ?? "").trim();
-  if (!text) {
-    throw new Error("No speech was detected in the recording. Try again closer to the microphone.");
+  return { ok: Boolean(text), status: response.status, text };
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  if (typeof blob.arrayBuffer === "function") {
+    return Buffer.from(await blob.arrayBuffer()).toString("base64");
   }
-  return { text: text.slice(0, 20000) };
+  const ab = await new Response(blob).arrayBuffer();
+  return Buffer.from(ab).toString("base64");
+}
+
+async function transcribeWithGemini(file: Blob, prompt: string, apiKey: string) {
+  const models = [
+    process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-3.5-transcribe",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.5-flash",
+  ];
+  const baseMime = file.type && file.type.startsWith("audio/") ? file.type.split(";")[0] : "audio/webm";
+  const base64Audio = await blobToBase64(file);
+
+  let lastStatus = 0;
+  for (const model of models) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "x-goog-api-key": apiKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `${prompt} Output only the verbatim transcript text with no markdown or extra commentary.`,
+                  },
+                  { inlineData: { mimeType: baseMime, data: base64Audio } },
+                ],
+              },
+            ],
+          }),
+          signal: AbortSignal.timeout(25000),
+        },
+      );
+      lastStatus = response.status;
+      if (!response.ok) continue;
+
+      const payload = (await response.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = (
+        payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? ""
+      ).trim();
+      if (text) return { ok: true as const, status: response.status, text };
+    } catch {
+      // Try next Gemini model
+    }
+  }
+  return { ok: false as const, status: lastStatus, text: "" };
+}
+
+export async function transcribeAudioFile(file: Blob, language: "en" | "tw" | "fr") {
+  const openAiKey = process.env.OPENAI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!openAiKey && !geminiKey) {
+    throw new Error(
+      "Transcription is not configured (missing OPENAI_API_KEY or GEMINI_API_KEY). Your recording was not saved; please type the statements.",
+    );
+  }
+
+  const spoken = { en: "English", tw: "Twi (Akan)", fr: "French" }[language];
+  const prompt = `Clinical consultation in Ghana, mainly in ${spoken}; speakers may switch between English, Twi and French. Transcribe faithfully in the language spoken; do not translate or summarise.`;
+
+  let openAiStatus = 0;
+  if (openAiKey) {
+    try {
+      const res = await transcribeWithOpenAI(file, language, prompt, openAiKey);
+      openAiStatus = res.status;
+      if (res.ok && res.text) {
+        return { text: res.text.slice(0, 20000), provider: "openai" as const };
+      }
+    } catch {
+      openAiStatus = 0;
+    }
+  }
+
+  if (geminiKey) {
+    const res = await transcribeWithGemini(file, prompt, geminiKey);
+    if (res.ok && res.text) {
+      return { text: res.text.slice(0, 20000), provider: "gemini" as const };
+    }
+  }
+
+  if (openAiStatus === 402) {
+    throw new Error("AI credits are required for transcription. You can still type statements.");
+  }
+  if (openAiStatus === 429) {
+    throw new Error("Transcription is busy or over quota. Try again or type statements.");
+  }
+  throw new Error(
+    `Transcription is unavailable (${openAiStatus || "provider error"}). Your recording was not saved; please type the statements.`,
+  );
 }
